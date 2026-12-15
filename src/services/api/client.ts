@@ -10,6 +10,8 @@ export class ApiError extends Error {
   public readonly status: number;
   public readonly code: string;
   public readonly details?: unknown;
+  public readonly endpoint?: string;
+  public readonly method?: string;
   public readonly isNetworkError: boolean;
   public readonly isTimeout: boolean;
 
@@ -18,6 +20,8 @@ export class ApiError extends Error {
     status?: number;
     code?: string;
     details?: unknown;
+    endpoint?: string;
+    method?: string;
     isNetworkError?: boolean;
     isTimeout?: boolean;
   }) {
@@ -26,6 +30,8 @@ export class ApiError extends Error {
     this.status = options.status ?? 0;
     this.code = options.code ?? 'API_ERROR';
     this.details = options.details;
+    this.endpoint = options.endpoint;
+    this.method = options.method;
     this.isNetworkError = options.isNetworkError ?? false;
     this.isTimeout = options.isTimeout ?? false;
   }
@@ -58,12 +64,16 @@ function sanitizeErrorMessage(raw: unknown, fallback: string): string {
 
 function extractErrorPayload(
   payload: unknown,
+  rawText: string,
   status: number,
-  baseUrl: string,
+  requestUrl: string,
 ): ApiErrorPayload {
   const defaultFallback: ApiErrorPayload = {
     code: `HTTP_${status}`,
-    message: `Request failed with status ${status} from ${baseUrl}.`,
+    message: sanitizeErrorMessage(
+      rawText,
+      `Request to ${requestUrl} failed with HTTP status ${status}.`,
+    ),
   };
 
   if (!isRecord(payload)) {
@@ -81,6 +91,14 @@ function extractErrorPayload(
         details: errObj.details,
       };
     }
+  }
+
+  // String error fallback: { error: "Unauthorized..." }
+  if (typeof payload.error === 'string') {
+    return {
+      code: defaultFallback.code,
+      message: sanitizeErrorMessage(payload.error, defaultFallback.message),
+    };
   }
 
   // Flat fallback: { code, message, details }
@@ -160,6 +178,7 @@ class RoomSyncApiClient {
     const controller = new AbortController();
     const timeoutMs = config.timeoutMs ?? this.defaultTimeoutMs;
     const timeoutId = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+    const requestUrl = this.buildUrl(path, config.params);
 
     if (config.signal) {
       config.signal.addEventListener('abort', () => controller.abort(), { once: true });
@@ -182,7 +201,7 @@ class RoomSyncApiClient {
         }
       }
 
-      const response = await fetch(this.buildUrl(path, config.params), {
+      const response = await fetch(requestUrl, {
         method,
         headers,
         body:
@@ -194,17 +213,48 @@ class RoomSyncApiClient {
         signal: controller.signal,
       });
 
-      const contentType = response.headers.get('content-type') ?? '';
-      const isJson = contentType.includes('application/json');
-      const payload: unknown = isJson ? await response.json().catch(() => null) : null;
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+      const isJson =
+        contentType.includes('application/json') || contentType.includes('+json');
 
       if (!response.ok) {
-        const parsedError = extractErrorPayload(payload, response.status, this.baseUrl);
+        const rawText = !isJson ? await response.text().catch(() => '') : '';
+        const payload: unknown = isJson ? await response.json().catch(() => null) : null;
+        const parsedError = extractErrorPayload(payload, rawText, response.status, requestUrl);
         throw new ApiError({
           status: response.status,
           code: parsedError.code,
           message: parsedError.message,
           details: parsedError.details,
+          endpoint: requestUrl,
+          method,
+        });
+      }
+
+      if (response.status === 204) {
+        return undefined as T;
+      }
+
+      if (!isJson) {
+        throw new ApiError({
+          status: response.status,
+          code: 'NON_JSON_RESPONSE',
+          endpoint: requestUrl,
+          method,
+          message: `Expected JSON from ${method} ${requestUrl}, but received HTTP ${response.status} (${contentType || 'unknown content-type'}). FastAPI is not serving this endpoint.`,
+        });
+      }
+
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch {
+        throw new ApiError({
+          status: response.status,
+          code: 'INVALID_JSON_RESPONSE',
+          endpoint: requestUrl,
+          method,
+          message: `Received invalid JSON payload from ${method} ${requestUrl} (HTTP ${response.status}).`,
         });
       }
 
@@ -217,15 +267,23 @@ class RoomSyncApiClient {
       if (error instanceof DOMException && error.name === 'AbortError') {
         throw new ApiError({
           code: 'REQUEST_TIMEOUT',
-          message: `FastAPI request timed out after ${timeoutMs}ms.`,
+          endpoint: requestUrl,
+          method,
+          message: `FastAPI request to ${method} ${requestUrl} timed out after ${timeoutMs}ms.`,
           isTimeout: true,
         });
       }
 
+      const networkDetail =
+        error instanceof Error && error.message.trim()
+          ? error.message.trim()
+          : 'Network connection failed';
+
       throw new ApiError({
         code: 'NETWORK_ERROR',
-        message:
-          'Unable to reach the RoomSync FastAPI backend. Ensure VITE_API_BASE_URL is running or enable VITE_DEVELOPMENT_MOCK_MODE.',
+        endpoint: requestUrl,
+        method,
+        message: `Unable to reach FastAPI at ${requestUrl} (${networkDetail}). Ensure the FastAPI backend is running at VITE_API_BASE_URL (${this.baseUrl}).`,
         isNetworkError: true,
       });
     } finally {

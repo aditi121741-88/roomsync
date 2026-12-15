@@ -1,0 +1,4 @@
+# RoomSync Alembic Migrations
+
+The 18 Supabase PostgreSQL tables are already provisioned via Supabase migrations (`001_roomsync_initial_schema_and_security`, `002_roomsync_permission_hardening`, `003_roomsync_linter_hardening`).
+Do not run destructive migrations or recreate existing tables. Use Alembic only for controlled future backend-managed revisions.

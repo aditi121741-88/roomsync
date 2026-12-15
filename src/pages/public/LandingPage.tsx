@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  AlertCircle,
   ArrowRight,
   Compass,
   Lock,
@@ -12,6 +13,8 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DevelopmentModeBanner } from '@/components/common/DevelopmentModeBanner';
+import { EmptyState } from '@/components/common/EmptyState';
+import { PropertyCardSkeleton } from '@/components/common/LoadingSkeletons';
 import { SafeImage } from '@/components/common/SafeImage';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { PropertyCard } from '@/components/property/PropertyCard';
@@ -25,13 +28,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { EmptyState } from '@/components/common/EmptyState';
 import { ENV_CONFIG } from '@/constants/env';
 import { SUPPORTED_CITIES } from '@/constants/locations';
 import { ROUTES } from '@/constants/routes';
+import { usePropertiesQuery } from '@/hooks/usePropertiesQuery';
 import { useSavedItems } from '@/hooks/useSavedItems';
-import { FIXTURE_PROPERTIES } from '@/services/api/fixtures';
-import type { PropertyListing } from '@/types/domain';
+import { ApiError } from '@/services/api/client';
+import type { PropertyFilters, PropertyListing } from '@/types/domain';
+
+const FEATURED_PROPERTY_FILTERS: PropertyFilters = {
+  query: '',
+  city: 'all',
+  locality: 'all',
+  category: 'all',
+  furnishing: 'all',
+  sort: 'recommended',
+  page: 1,
+  pageSize: 3,
+};
 
 const HOW_IT_WORKS_STEPS = [
   {
@@ -88,9 +102,14 @@ export default function LandingPage() {
   const [selectedProperty, setSelectedProperty] = useState<PropertyListing | null>(null);
   const { savedPropertyIds, toggleSavedProperty } = useSavedItems();
 
-  const featuredProperties = ENV_CONFIG.developmentMockMode
-    ? FIXTURE_PROPERTIES.slice(0, 3)
-    : [];
+  const {
+    data: featuredData,
+    isLoading: isFeaturedLoading,
+    isError: isFeaturedError,
+    error: featuredError,
+    refetch: refetchFeatured,
+  } = usePropertiesQuery(FEATURED_PROPERTY_FILTERS, 0);
+  const featuredProperties = featuredData?.items ?? [];
 
   const handleSearchSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -215,12 +234,58 @@ export default function LandingPage() {
           </Button>
         </div>
 
-        {featuredProperties.length === 0 ? (
+        {isFeaturedLoading ? (
+          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <PropertyCardSkeleton key={index} />
+            ))}
+          </div>
+        ) : isFeaturedError ? (
+          <div className="mt-8 rounded-xl border border-red-200 bg-white p-8 text-center">
+            <AlertCircle className="mx-auto h-8 w-8 text-red-600" />
+            <h3 className="mt-3 text-base font-semibold text-slate-900">
+              Unable to load live listings from FastAPI
+            </h3>
+            <p className="mx-auto mt-1.5 max-w-xl text-sm text-slate-600">
+              {featuredError instanceof Error
+                ? featuredError.message
+                : 'Unexpected API error while querying FastAPI.'}
+            </p>
+            <div className="mx-auto mt-4 max-w-xl rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-left font-mono text-xs text-slate-700">
+              <div>
+                <span className="font-semibold text-slate-900">Endpoint:</span>{' '}
+                {featuredError instanceof ApiError && featuredError.endpoint
+                  ? `${featuredError.method ?? 'GET'} ${featuredError.endpoint}`
+                  : `GET ${ENV_CONFIG.apiBaseUrl}/properties`}
+              </div>
+              <div className="mt-1">
+                <span className="font-semibold text-slate-900">Status:</span>{' '}
+                {featuredError instanceof ApiError
+                  ? featuredError.status > 0
+                    ? `HTTP ${featuredError.status} (${featuredError.code})`
+                    : featuredError.code
+                  : 'UNKNOWN_ERROR'}
+              </div>
+            </div>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <Button onClick={() => void refetchFeatured()} variant="outline">
+                Retry request
+              </Button>
+              <Button onClick={() => navigate(ROUTES.EXPLORE)} variant="ghost">
+                Open Explore Page
+              </Button>
+            </div>
+          </div>
+        ) : featuredProperties.length === 0 ? (
           <div className="mt-8">
             <EmptyState
               icon={Compass}
-              title="Live listings load from FastAPI"
-              description="Development mock mode is disabled. Connect VITE_API_BASE_URL (/api/v1) or enable VITE_DEVELOPMENT_MOCK_MODE=true locally to preview sample listings."
+              title="No property listings available"
+              description={
+                ENV_CONFIG.developmentMockMode
+                  ? 'No Phase 1 sample fixtures are available for preview.'
+                  : 'FastAPI responded with 0 property listings.'
+              }
               actionLabel="Open Explore Page"
               onAction={() => navigate(ROUTES.EXPLORE)}
             />
