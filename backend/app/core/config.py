@@ -1,3 +1,4 @@
+import json
 from functools import lru_cache
 from pathlib import Path
 from typing import List
@@ -30,17 +31,20 @@ class Settings(BaseSettings):
     )
 
     supabase_url: str = Field(default="")
-    supabase_secret_key: str = Field(default="")
+    supabase_secret_key: str = Field(default="", repr=False)
     supabase_jwt_issuer: str = Field(default="")
     supabase_jwt_audience: str = Field(default="authenticated")
     supabase_jwks_url: str = Field(default="")
-    supabase_jwt_secret: str = Field(default="")
+    supabase_jwt_secret: str = Field(default="", repr=False)
 
-    database_url: str = Field(default="")
+    database_url: str = Field(default="", repr=False)
     db_pool_size: int = Field(default=5, ge=1, le=50)
     db_max_overflow: int = Field(default=10, ge=0, le=100)
     db_pool_timeout: int = Field(default=10, ge=1, le=60)
     db_pool_recycle: int = Field(default=1800, ge=60, le=7200)
+
+    gemini_api_key: str = Field(default="", repr=False)
+    gemini_model: str = Field(default="gemini-2.5-flash")
 
     log_level: str = Field(default="INFO")
 
@@ -53,10 +57,25 @@ class Settings(BaseSettings):
         return cleaned if cleaned.startswith("/") else f"/{cleaned}"
 
     @property
+    def is_production(self) -> bool:
+        return self.app_env.strip().lower() in {"prod", "production"}
+
+    @property
     def cors_origin_list(self) -> List[str]:
+        raw = self.cors_origins.strip()
+        raw_items: list[str]
+        if raw.startswith("["):
+            try:
+                parsed = json.loads(raw)
+                raw_items = [str(item) for item in parsed] if isinstance(parsed, list) else []
+            except ValueError:
+                raw_items = raw.split(",")
+        else:
+            raw_items = raw.split(",")
+
         seen: set[str] = set()
         origins: List[str] = []
-        for raw_origin in self.cors_origins.split(","):
+        for raw_origin in raw_items:
             origin = raw_origin.strip().rstrip("/")
             if not origin or "*" in origin:
                 continue
@@ -82,6 +101,15 @@ class Settings(BaseSettings):
         return f"{base}/auth/v1/.well-known/jwks.json" if base else ""
 
     @property
+    def is_auth_configured(self) -> bool:
+        return bool(self.effective_supabase_issuer)
+
+    @property
+    def is_supabase_secret_configured(self) -> bool:
+        raw = self.supabase_secret_key.strip()
+        return bool(raw and not raw.startswith("<"))
+
+    @property
     def is_database_configured(self) -> bool:
         raw = self.database_url.strip()
         return bool(raw and not raw.startswith("<"))
@@ -94,6 +122,19 @@ class Settings(BaseSettings):
         if raw.startswith("postgresql://") and "+psycopg" not in raw:
             return "postgresql+psycopg://" + raw[len("postgresql://") :]
         return raw
+
+    def validate_production_readiness(self) -> list[str]:
+        warnings: list[str] = []
+        if not self.is_database_configured:
+            warnings.append("DATABASE_URL is not configured; /api/v1/health will report 503 degraded.")
+        if not self.is_auth_configured:
+            warnings.append("SUPABASE_URL / SUPABASE_JWT_ISSUER is not configured; protected routes will return 503.")
+        if self.is_production:
+            if "*" in self.cors_origins:
+                warnings.append("CORS_ORIGINS contains wildcard '*' which is rejected when allow_credentials=True.")
+            if not any(origin.startswith("https://") for origin in self.cors_origin_list):
+                warnings.append("CORS_ORIGINS has no https:// origin configured for production.")
+        return warnings
 
 
 @lru_cache(maxsize=1)

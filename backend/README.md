@@ -42,3 +42,13 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 cd backend
 pytest -v
 ```
+
+## Production Deployment (Render)
+
+See `../docs/RENDER_DEPLOYMENT.md` and `../render.yaml` for the full Render service setup.
+
+- **Root Directory**: `backend`
+- **Build Command**: `pip install --upgrade pip && pip install -r requirements.txt`
+- **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers`
+- **Health Check Path**: `/api/v1/health`
+

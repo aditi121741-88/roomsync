@@ -133,3 +133,47 @@ def test_cors_allows_exact_origins_and_blocks_wildcards() -> None:
         )
         assert blocked_res.headers.get("access-control-allow-origin") is None
 
+
+def test_settings_repr_hides_secrets_and_validates_production_readiness() -> None:
+    settings = Settings(
+        app_env="production",
+        database_url="postgresql://postgres:super-secret-password@db.wgnurrgqrxydiwtgzusq.supabase.co:5432/postgres",
+        supabase_url="https://wgnurrgqrxydiwtgzusq.supabase.co",
+        supabase_secret_key="sb_secret_private_value",
+        supabase_jwt_secret="hs256_private_secret",
+        gemini_api_key="AIzaSyFakePrivateGeminiKeyValue",
+        cors_origins='["https://roomsync-web.example.com/", "https://*.wildcard.invalid"]',
+    )
+
+    rendered = repr(settings)
+    assert "super-secret-password" not in rendered
+    assert "sb_secret_private_value" not in rendered
+    assert "hs256_private_secret" not in rendered
+    assert "AIzaSyFakePrivateGeminiKeyValue" not in rendered
+
+    assert settings.cors_origin_list == ["https://roomsync-web.example.com"]
+    assert settings.validate_production_readiness() == [
+        "CORS_ORIGINS contains wildcard '*' which is rejected when allow_credentials=True."
+    ]
+
+    unconfigured_prod = Settings(app_env="production", database_url="", supabase_url="", cors_origins="http://localhost:3000")
+    warnings = unconfigured_prod.validate_production_readiness()
+    assert len(warnings) == 3
+
+
+def test_supabase_pooler_and_ssl_connect_args() -> None:
+    from app.db.session import build_postgres_connect_args
+
+    pooler_args = build_postgres_connect_args(
+        "postgresql+psycopg://postgres.ref:pw@aws-0-ap-south-1.pooler.supabase.com:6543/postgres"
+    )
+    assert pooler_args["connect_timeout"] == 5
+    assert pooler_args["sslmode"] == "require"
+    assert pooler_args["prepare_threshold"] is None
+
+    direct_args = build_postgres_connect_args(
+        "postgresql+psycopg://postgres:pw@db.wgnurrgqrxydiwtgzusq.supabase.co:5432/postgres?sslmode=verify-full"
+    )
+    assert direct_args == {"connect_timeout": 5}
+
+

@@ -1,12 +1,26 @@
 from collections.abc import Generator
 from functools import lru_cache
+from typing import Any
 
 from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
 from app.core.exceptions import ServiceUnavailableError
+
+
+def build_postgres_connect_args(url: str) -> dict[str, Any]:
+    connect_args: dict[str, Any] = {"connect_timeout": 5}
+    parsed = make_url(url)
+    host = (parsed.host or "").lower()
+    if host.endswith((".supabase.co", ".supabase.com")) and "sslmode" not in parsed.query:
+        connect_args["sslmode"] = "require"
+    if parsed.port == 6543:
+        # Supabase Transaction Pooler (PgBouncer) does not preserve server-side prepared statements.
+        connect_args["prepare_threshold"] = None
+    return connect_args
 
 
 def create_db_engine(settings: Settings) -> Engine | None:
@@ -24,7 +38,7 @@ def create_db_engine(settings: Settings) -> Engine | None:
         max_overflow=settings.db_max_overflow,
         pool_timeout=settings.db_pool_timeout,
         pool_recycle=settings.db_pool_recycle,
-        connect_args={"connect_timeout": 5},
+        connect_args=build_postgres_connect_args(url),
     )
 
 
