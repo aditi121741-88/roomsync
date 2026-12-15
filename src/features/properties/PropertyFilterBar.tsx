@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { ENV_CONFIG } from '@/constants/env';
 import { SUPPORTED_CITIES } from '@/constants/locations';
 import type { FurnishingType, PropertyCategory, PropertySortOption } from '@/types/domain';
 
@@ -204,8 +205,12 @@ export function PropertyFilterBar({
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-600">
         <p className="tabular-nums">
           {isLoading
-            ? 'Loading sample fixtures...'
-            : `${totalMatched} sample listings matched`}
+            ? ENV_CONFIG.developmentMockMode
+              ? 'Loading sample fixtures...'
+              : 'Loading live listings...'
+            : ENV_CONFIG.developmentMockMode
+              ? `${totalMatched} sample listings matched`
+              : `${totalMatched} listings matched`}
         </p>
         <Button type="button" variant="ghost" size="sm" onClick={onReset}>
           <RotateCcw className="h-3.5 w-3.5" />

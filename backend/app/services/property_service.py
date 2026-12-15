@@ -48,7 +48,14 @@ def _serialize_images(images: list[PropertyImage], supabase_url: str) -> list[Pr
 
 
 def _serialize_summary(prop: Property, supabase_url: str) -> PropertySummaryItem:
-    owner_name = prop.owner.full_name.strip() if prop.owner and prop.owner.full_name else "Verified Host"
+    owner_name = (
+        prop.owner.full_name.strip()
+        if prop.owner
+        and prop.owner.profile_visibility != "private"
+        and prop.owner.full_name
+        and prop.owner.full_name.strip()
+        else "Verified Host"
+    )
     return PropertySummaryItem(
         id=prop.id,
         title=prop.title,

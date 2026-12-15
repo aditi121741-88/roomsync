@@ -1,11 +1,14 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from cryptography.hazmat.primitives.asymmetric import rsa
+import jwt
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from tests.conftest import make_jwt_token, seed_profile
+from app.core.config import Settings
+from app.core.security import SupabaseJWTVerifier
+from tests.conftest import FakeJWKClient, make_jwt_token, seed_profile
 
 
 def test_users_me_requires_authorization_header(client: TestClient) -> None:
@@ -154,3 +157,37 @@ def test_users_me_returns_401_if_profile_missing(
     )
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "PROFILE_NOT_FOUND"
+
+
+def test_verifier_supports_es256_supabase_signing_key() -> None:
+    ec_private_key = ec.generate_private_key(ec.SECP256R1())
+    ec_public_key = ec_private_key.public_key()
+    user_id = uuid4()
+    now = datetime.now(UTC)
+
+    token = jwt.encode(
+        {
+            "sub": str(user_id),
+            "email": "es256@example.com",
+            "role": "authenticated",
+            "iss": "https://test-project.supabase.co/auth/v1",
+            "aud": "authenticated",
+            "iat": int(now.timestamp()),
+            "exp": int((now + timedelta(minutes=10)).timestamp()),
+        },
+        ec_private_key,
+        algorithm="ES256",
+        headers={"kid": "ec-test-kid"},
+    )
+
+    verifier = SupabaseJWTVerifier(
+        settings=Settings(
+            supabase_url="https://test-project.supabase.co",
+            supabase_jwt_issuer="https://test-project.supabase.co/auth/v1",
+            supabase_jwt_audience="authenticated",
+        ),
+        jwk_client=FakeJWKClient(ec_public_key),  # type: ignore[arg-type]
+    )
+    claims = verifier.verify_token(token)
+    assert claims.user_id == user_id
+    assert claims.email == "es256@example.com"
