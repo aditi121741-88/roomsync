@@ -1,0 +1,6 @@
+{
+  "name": "RoomSync",
+  "description": "AI-Powered Accommodation & Flatmate Matching Platform — Find your space. Match your lifestyle.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
