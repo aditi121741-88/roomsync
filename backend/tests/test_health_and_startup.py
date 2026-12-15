@@ -84,3 +84,52 @@ def test_properties_endpoint_handles_database_failure_without_leaking_details(
         assert body["error"]["code"] == "DATABASE_ERROR"
         assert "postgres://" not in body["error"]["message"]
         assert "secret" not in str(body)
+
+
+def test_cors_allows_exact_origins_and_blocks_wildcards() -> None:
+    settings = Settings(
+        app_env="test",
+        database_url="",
+        cors_origins=(
+            "*, http://localhost:3000/, "
+            "https://ais-dev-xgxpv73n24zgw4x2x6mqll-1031690843950.asia-southeast1.run.app"
+        ),
+    )
+    assert settings.cors_origin_list == [
+        "http://localhost:3000",
+        "https://ais-dev-xgxpv73n24zgw4x2x6mqll-1031690843950.asia-southeast1.run.app",
+    ]
+    assert "*" not in settings.cors_origin_list
+
+    app = create_app(settings)
+    with TestClient(app) as test_client:
+        allowed_origin = (
+            "https://ais-dev-xgxpv73n24zgw4x2x6mqll-1031690843950.asia-southeast1.run.app"
+        )
+        preflight = test_client.options(
+            "/api/v1/properties",
+            headers={
+                "Origin": allowed_origin,
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "Accept",
+            },
+        )
+        assert preflight.status_code == 200
+        assert preflight.headers.get("access-control-allow-origin") == allowed_origin
+        assert preflight.headers.get("access-control-allow-credentials") == "true"
+
+        health_res = test_client.get(
+            "/api/v1/health",
+            headers={"Origin": "http://localhost:3000"},
+        )
+        assert health_res.headers.get("access-control-allow-origin") == "http://localhost:3000"
+
+        blocked_res = test_client.options(
+            "/api/v1/properties",
+            headers={
+                "Origin": "https://untrusted.example.com",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert blocked_res.headers.get("access-control-allow-origin") is None
+

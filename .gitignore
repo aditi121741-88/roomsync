@@ -6,6 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+!.env.development.example
+!.env.production.example
 !backend/.env.example
 .venv/
 backend/.venv/

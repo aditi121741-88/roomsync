@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  AlertCircle,
   ArrowRight,
   Compass,
   Lock,
@@ -12,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ApiErrorCard } from '@/components/common/ApiErrorCard';
 import { DevelopmentModeBanner } from '@/components/common/DevelopmentModeBanner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PropertyCardSkeleton } from '@/components/common/LoadingSkeletons';
@@ -33,7 +33,6 @@ import { SUPPORTED_CITIES } from '@/constants/locations';
 import { ROUTES } from '@/constants/routes';
 import { usePropertiesQuery } from '@/hooks/usePropertiesQuery';
 import { useSavedItems } from '@/hooks/useSavedItems';
-import { ApiError } from '@/services/api/client';
 import type { PropertyFilters, PropertyListing } from '@/types/domain';
 
 const FEATURED_PROPERTY_FILTERS: PropertyFilters = {
@@ -241,40 +240,17 @@ export default function LandingPage() {
             ))}
           </div>
         ) : isFeaturedError ? (
-          <div className="mt-8 rounded-xl border border-red-200 bg-white p-8 text-center">
-            <AlertCircle className="mx-auto h-8 w-8 text-red-600" />
-            <h3 className="mt-3 text-base font-semibold text-slate-900">
-              Unable to load live listings from FastAPI
-            </h3>
-            <p className="mx-auto mt-1.5 max-w-xl text-sm text-slate-600">
-              {featuredError instanceof Error
-                ? featuredError.message
-                : 'Unexpected API error while querying FastAPI.'}
-            </p>
-            <div className="mx-auto mt-4 max-w-xl rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-left font-mono text-xs text-slate-700">
-              <div>
-                <span className="font-semibold text-slate-900">Endpoint:</span>{' '}
-                {featuredError instanceof ApiError && featuredError.endpoint
-                  ? `${featuredError.method ?? 'GET'} ${featuredError.endpoint}`
-                  : `GET ${ENV_CONFIG.apiBaseUrl}/properties`}
-              </div>
-              <div className="mt-1">
-                <span className="font-semibold text-slate-900">Status:</span>{' '}
-                {featuredError instanceof ApiError
-                  ? featuredError.status > 0
-                    ? `HTTP ${featuredError.status} (${featuredError.code})`
-                    : featuredError.code
-                  : 'UNKNOWN_ERROR'}
-              </div>
-            </div>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <Button onClick={() => void refetchFeatured()} variant="outline">
-                Retry request
-              </Button>
-              <Button onClick={() => navigate(ROUTES.EXPLORE)} variant="ghost">
-                Open Explore Page
-              </Button>
-            </div>
+          <div className="mt-8">
+            <ApiErrorCard
+              error={featuredError}
+              fallbackPath="/properties"
+              onRetry={() => void refetchFeatured()}
+              secondaryAction={
+                <Button onClick={() => navigate(ROUTES.EXPLORE)} variant="ghost">
+                  Open Explore Page
+                </Button>
+              }
+            />
           </div>
         ) : featuredProperties.length === 0 ? (
           <div className="mt-8">

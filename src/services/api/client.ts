@@ -1,10 +1,151 @@
-import { ENV_CONFIG } from '@/constants/env';
+import { ENV_CONFIG, getRuntimeDiagnostics } from '@/constants/env';
 import type {
   ApiErrorPayload,
   AuthTokenProvider,
   FastApiErrorEnvelope,
   RequestConfig,
 } from '@/types/api';
+
+export type ApiDiagnosticCategory =
+  | 'HOSTED_LOCALHOST_MISMATCH'
+  | 'MISSING_API_URL'
+  | 'CORS_OR_NETWORK_FAILURE'
+  | 'BACKEND_UNAVAILABLE'
+  | 'REQUEST_TIMEOUT'
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
+  | 'NOT_FOUND'
+  | 'SERVER_ERROR'
+  | 'HTTP_ERROR'
+  | 'INVALID_RESPONSE';
+
+function defaultDiagnosticInfo(options: {
+  status: number;
+  code: string;
+  endpoint?: string;
+  isNetworkError: boolean;
+  isTimeout: boolean;
+  baseUrl: string;
+}): {
+  category: ApiDiagnosticCategory;
+  title: string;
+  hint: string;
+} {
+  const { status, code, endpoint, isNetworkError, isTimeout, baseUrl } = options;
+
+  if (
+    code === 'NON_JSON_RESPONSE' ||
+    code === 'INVALID_JSON_RESPONSE' ||
+    code === 'INVALID_API_PAYLOAD'
+  ) {
+    return {
+      category: 'INVALID_RESPONSE',
+      title: 'Invalid API Response',
+      hint: `The server at ${endpoint ?? baseUrl} did not return valid FastAPI JSON. Confirm VITE_API_BASE_URL points to your Python FastAPI server (not the Vite frontend).`,
+    };
+  }
+
+  if (isTimeout || code === 'REQUEST_TIMEOUT') {
+    return {
+      category: 'REQUEST_TIMEOUT',
+      title: 'FastAPI Request Timed Out',
+      hint: `FastAPI at ${endpoint ?? baseUrl} did not respond in time. Check backend health (/api/v1/health) and network reachability.`,
+    };
+  }
+
+  if (status === 401) {
+    return {
+      category: 'UNAUTHORIZED',
+      title: 'HTTP 401 Unauthorized',
+      hint: 'Authentication failed or the target port is served by a protected proxy instead of FastAPI. Verify your Supabase session and that VITE_API_BASE_URL points to FastAPI.',
+    };
+  }
+
+  if (status === 403) {
+    return {
+      category: 'FORBIDDEN',
+      title: 'HTTP 403 Forbidden',
+      hint: 'FastAPI rejected this request due to insufficient permissions or an inactive account status.',
+    };
+  }
+
+  if (status === 404) {
+    return {
+      category: 'NOT_FOUND',
+      title: 'HTTP 404 Endpoint Not Found',
+      hint: `Endpoint ${endpoint ?? baseUrl} was not found. Confirm VITE_API_BASE_URL ends with /api/v1 and FastAPI routes are mounted.`,
+    };
+  }
+
+  if (status >= 500) {
+    return {
+      category: 'SERVER_ERROR',
+      title: `HTTP ${status} FastAPI Server Error`,
+      hint: 'FastAPI encountered a server or database connectivity error. Inspect backend logs, GET /api/v1/health, and DATABASE_URL.',
+    };
+  }
+
+  if (status >= 400) {
+    return {
+      category: 'HTTP_ERROR',
+      title: `HTTP ${status} Request Error`,
+      hint: 'Check request query parameters or payload against the FastAPI OpenAPI contract.',
+    };
+  }
+
+  if (isNetworkError || code === 'NETWORK_ERROR' || code === 'CORS_OR_NETWORK_ERROR') {
+    const diagnostics =
+      typeof getRuntimeDiagnostics === 'function'
+        ? getRuntimeDiagnostics({
+            apiBaseUrl: baseUrl,
+            rawApiBaseUrl: ENV_CONFIG.rawApiBaseUrl,
+          })
+        : null;
+
+    if (diagnostics?.hasHostedLocalhostMismatch) {
+      return {
+        category: 'HOSTED_LOCALHOST_MISMATCH',
+        title: 'Hosted Preview Targeting Localhost',
+        hint: `This frontend is running on ${diagnostics.runtimeLabel} (${diagnostics.browserOrigin}), which cannot reach ${baseUrl}. Deploy FastAPI to a public HTTPS host and set VITE_API_BASE_URL to that HTTPS /api/v1 URL.`,
+      };
+    }
+
+    if (diagnostics?.hasMissingHostedApiUrl) {
+      return {
+        category: 'MISSING_API_URL',
+        title: 'Missing VITE_API_BASE_URL in Hosted Environment',
+        hint: `VITE_API_BASE_URL is unset on ${diagnostics.runtimeLabel}, so requests default to ${baseUrl}. Set VITE_API_BASE_URL to your deployed HTTPS FastAPI URL.`,
+      };
+    }
+
+    if (diagnostics && endpoint && diagnostics.browserOrigin) {
+      try {
+        const targetOrigin = new URL(endpoint, diagnostics.browserOrigin).origin;
+        if (targetOrigin !== diagnostics.browserOrigin) {
+          return {
+            category: 'CORS_OR_NETWORK_FAILURE',
+            title: 'CORS or Browser Network Failure',
+            hint: `Cross-origin request from ${diagnostics.browserOrigin} to ${targetOrigin} failed. Confirm FastAPI is running and CORS_ORIGINS includes ${diagnostics.browserOrigin}.`,
+          };
+        }
+      } catch {
+        // Fall through to generic backend unavailable message.
+      }
+    }
+
+    return {
+      category: 'BACKEND_UNAVAILABLE',
+      title: 'FastAPI Backend Unavailable',
+      hint: `Ensure the Python FastAPI server is running and reachable at ${baseUrl} (test GET ${baseUrl}/health).`,
+    };
+  }
+
+  return {
+    category: 'HTTP_ERROR',
+    title: 'API Error',
+    hint: 'Inspect the endpoint and status details below.',
+  };
+}
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -14,6 +155,9 @@ export class ApiError extends Error {
   public readonly method?: string;
   public readonly isNetworkError: boolean;
   public readonly isTimeout: boolean;
+  public readonly diagnosticCategory: ApiDiagnosticCategory;
+  public readonly diagnosticTitle: string;
+  public readonly diagnosticHint: string;
 
   constructor(options: {
     message: string;
@@ -24,6 +168,9 @@ export class ApiError extends Error {
     method?: string;
     isNetworkError?: boolean;
     isTimeout?: boolean;
+    diagnosticCategory?: ApiDiagnosticCategory;
+    diagnosticTitle?: string;
+    diagnosticHint?: string;
   }) {
     super(options.message);
     this.name = 'ApiError';
@@ -34,6 +181,19 @@ export class ApiError extends Error {
     this.method = options.method;
     this.isNetworkError = options.isNetworkError ?? false;
     this.isTimeout = options.isTimeout ?? false;
+
+    const defaults = defaultDiagnosticInfo({
+      status: this.status,
+      code: this.code,
+      endpoint: this.endpoint,
+      isNetworkError: this.isNetworkError,
+      isTimeout: this.isTimeout,
+      baseUrl: ENV_CONFIG.apiBaseUrl,
+    });
+
+    this.diagnosticCategory = options.diagnosticCategory ?? defaults.category;
+    this.diagnosticTitle = options.diagnosticTitle ?? defaults.title;
+    this.diagnosticHint = options.diagnosticHint ?? defaults.hint;
   }
 }
 
@@ -49,7 +209,6 @@ function sanitizeErrorMessage(raw: unknown, fallback: string): string {
   if (!trimmed) {
     return fallback;
   }
-  // Never expose raw Python/Node stack traces or HTML error pages
   const lower = trimmed.toLowerCase();
   if (
     lower.includes('traceback (most recent call last)') ||
@@ -80,7 +239,6 @@ function extractErrorPayload(
     return defaultFallback;
   }
 
-  // Primary agreed FastAPI contract: { error: { code, message, details } }
   if (isRecord(payload.error)) {
     const nested = payload as Partial<FastApiErrorEnvelope>;
     const errObj = nested.error;
@@ -93,7 +251,6 @@ function extractErrorPayload(
     }
   }
 
-  // String error fallback: { error: "Unauthorized..." }
   if (typeof payload.error === 'string') {
     return {
       code: defaultFallback.code,
@@ -101,7 +258,6 @@ function extractErrorPayload(
     };
   }
 
-  // Flat fallback: { code, message, details }
   if (typeof payload.message === 'string' || typeof payload.code === 'string') {
     return {
       code:
@@ -113,7 +269,6 @@ function extractErrorPayload(
     };
   }
 
-  // Standard FastAPI HTTPException fallback: { detail: string | [...] }
   if (typeof payload.detail === 'string') {
     return {
       code: defaultFallback.code,
@@ -279,12 +434,33 @@ class RoomSyncApiClient {
           ? error.message.trim()
           : 'Network connection failed';
 
-      throw new ApiError({
+      const info = defaultDiagnosticInfo({
+        status: 0,
         code: 'NETWORK_ERROR',
         endpoint: requestUrl,
-        method,
-        message: `Unable to reach FastAPI at ${requestUrl} (${networkDetail}). Ensure the FastAPI backend is running at VITE_API_BASE_URL (${this.baseUrl}).`,
         isNetworkError: true,
+        isTimeout: false,
+        baseUrl: this.baseUrl,
+      });
+
+      const errorCode =
+        info.category === 'CORS_OR_NETWORK_FAILURE'
+          ? 'CORS_OR_NETWORK_ERROR'
+          : info.category === 'HOSTED_LOCALHOST_MISMATCH'
+            ? 'HOSTED_LOCALHOST_MISMATCH'
+            : info.category === 'MISSING_API_URL'
+              ? 'MISSING_API_URL'
+              : 'NETWORK_ERROR';
+
+      throw new ApiError({
+        code: errorCode,
+        endpoint: requestUrl,
+        method,
+        message: `Unable to reach FastAPI at ${requestUrl} (${networkDetail}).`,
+        isNetworkError: true,
+        diagnosticCategory: info.category,
+        diagnosticTitle: info.title,
+        diagnosticHint: info.hint,
       });
     } finally {
       globalThis.clearTimeout(timeoutId);

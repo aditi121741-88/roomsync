@@ -20,7 +20,14 @@ class Settings(BaseSettings):
     app_env: str = Field(default="development")
     app_name: str = Field(default="RoomSync API")
     api_v1_prefix: str = Field(default="/api/v1")
-    cors_origins: str = Field(default="http://localhost:3000,http://127.0.0.1:3000")
+    cors_origins: str = Field(
+        default=(
+            "http://localhost:3000,"
+            "http://127.0.0.1:3000,"
+            "https://ais-dev-xgxpv73n24zgw4x2x6mqll-1031690843950.asia-southeast1.run.app,"
+            "https://ais-pre-xgxpv73n24zgw4x2x6mqll-1031690843950.asia-southeast1.run.app"
+        )
+    )
 
     supabase_url: str = Field(default="")
     supabase_secret_key: str = Field(default="")
@@ -47,11 +54,17 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> List[str]:
-        origins = [
-            origin.strip().rstrip("/")
-            for origin in self.cors_origins.split(",")
-            if origin.strip() and origin.strip() != "*"
-        ]
+        seen: set[str] = set()
+        origins: List[str] = []
+        for raw_origin in self.cors_origins.split(","):
+            origin = raw_origin.strip().rstrip("/")
+            if not origin or "*" in origin:
+                continue
+            if not origin.startswith(("http://", "https://")):
+                continue
+            if origin not in seen:
+                seen.add(origin)
+                origins.append(origin)
         return origins or ["http://localhost:3000"]
 
     @property

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Building2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Building2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
+import { ApiErrorCard } from '@/components/common/ApiErrorCard';
 import { DevelopmentModeBanner } from '@/components/common/DevelopmentModeBanner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PropertyCardSkeleton } from '@/components/common/LoadingSkeletons';
@@ -13,7 +14,6 @@ import { usePropertiesQuery } from '@/hooks/usePropertiesQuery';
 import { useSavedItems } from '@/hooks/useSavedItems';
 import { ENV_CONFIG } from '@/constants/env';
 import { SUPPORTED_LOCALITIES } from '@/constants/locations';
-import { ApiError } from '@/services/api/client';
 import type {
   FurnishingType,
   PropertyCategory,
@@ -201,36 +201,11 @@ export default function ExplorePage() {
               ))}
             </div>
           ) : isError ? (
-            <div className="rounded-xl border border-red-200 bg-white p-8 text-center">
-              <AlertCircle className="mx-auto h-8 w-8 text-red-600" />
-              <h2 className="mt-3 text-base font-semibold text-slate-900">
-                Unable to load listings from FastAPI
-              </h2>
-              <p className="mx-auto mt-1.5 max-w-xl text-sm text-slate-600">
-                {error instanceof Error
-                  ? error.message
-                  : 'Unexpected API error while querying FastAPI.'}
-              </p>
-              <div className="mx-auto mt-4 max-w-xl rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-left font-mono text-xs text-slate-700">
-                <div>
-                  <span className="font-semibold text-slate-900">Endpoint:</span>{' '}
-                  {error instanceof ApiError && error.endpoint
-                    ? `${error.method ?? 'GET'} ${error.endpoint}`
-                    : `GET ${ENV_CONFIG.apiBaseUrl}/properties`}
-                </div>
-                <div className="mt-1">
-                  <span className="font-semibold text-slate-900">Status:</span>{' '}
-                  {error instanceof ApiError
-                    ? error.status > 0
-                      ? `HTTP ${error.status} (${error.code})`
-                      : error.code
-                    : 'UNKNOWN_ERROR'}
-                </div>
-              </div>
-              <Button onClick={() => void refetch()} variant="outline" className="mt-5">
-                Retry request
-              </Button>
-            </div>
+            <ApiErrorCard
+              error={error}
+              fallbackPath="/properties"
+              onRetry={() => void refetch()}
+            />
           ) : !data || data.items.length === 0 ? (
             <EmptyState
               icon={Building2}
