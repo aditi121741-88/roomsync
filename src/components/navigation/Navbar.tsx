@@ -1,12 +1,36 @@
 import { useState } from 'react';
-import { Menu, X } from 'lucide-react';
-import { Link, NavLink } from 'react-router-dom';
-import { PUBLIC_NAV_LINKS, ROUTES } from '@/constants/routes';
+import { LogOut, Menu, X } from 'lucide-react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { PUBLIC_NAV_LINKS, ROUTES } from '@/constants/routes';
+import { useAuth } from '@/features/auth';
 import { cn } from '@/lib/utils';
 
 export function Navbar() {
+  const navigate = useNavigate();
+  const { isAuthenticated, isLoading, profile, authUser, signOut } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const displayName =
+    profile?.fullName ||
+    (typeof authUser?.user_metadata?.full_name === 'string'
+      ? authUser.user_metadata.full_name
+      : null) ||
+    authUser?.email ||
+    'Account';
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    try {
+      await signOut();
+      setMobileMenuOpen(false);
+      navigate(ROUTES.LOGIN);
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
@@ -40,11 +64,29 @@ export function Navbar() {
           ))}
         </nav>
 
-        {/* Zone 3: Single primary action on desktop + mobile toggle */}
+        {/* Zone 3: Auth action on desktop + mobile toggle */}
         <div className="flex items-center gap-3 shrink-0">
-          <Button asChild size="sm" variant="default" className="hidden md:inline-flex">
-            <Link to={ROUTES.LOGIN}>Sign in</Link>
-          </Button>
+          {!isLoading && isAuthenticated ? (
+            <div className="hidden md:flex items-center gap-2.5">
+              <Button asChild size="sm" variant="outline">
+                <Link to={ROUTES.DASHBOARD}>{displayName}</Link>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={isSigningOut}
+                onClick={() => void handleSignOut()}
+              >
+                <LogOut className="h-4 w-4" />
+                Sign out
+              </Button>
+            </div>
+          ) : (
+            <Button asChild size="sm" variant="default" className="hidden md:inline-flex">
+              <Link to={ROUTES.LOGIN}>Sign in</Link>
+            </Button>
+          )}
           <button
             type="button"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -77,12 +119,32 @@ export function Navbar() {
                 {item.label}
               </NavLink>
             ))}
-            <div className="mt-3 border-t border-slate-100 pt-3">
-              <Button asChild className="w-full" variant="default">
-                <Link to={ROUTES.LOGIN} onClick={() => setMobileMenuOpen(false)}>
-                  Sign in
-                </Link>
-              </Button>
+            <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+              {!isLoading && isAuthenticated ? (
+                <>
+                  <Button asChild className="w-full" variant="outline">
+                    <Link to={ROUTES.DASHBOARD} onClick={() => setMobileMenuOpen(false)}>
+                      {displayName}
+                    </Link>
+                  </Button>
+                  <Button
+                    type="button"
+                    className="w-full"
+                    variant="default"
+                    disabled={isSigningOut}
+                    onClick={() => void handleSignOut()}
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Sign out
+                  </Button>
+                </>
+              ) : (
+                <Button asChild className="w-full" variant="default">
+                  <Link to={ROUTES.LOGIN} onClick={() => setMobileMenuOpen(false)}>
+                    Sign in
+                  </Link>
+                </Button>
+              )}
             </div>
           </nav>
         </div>

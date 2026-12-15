@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom';
+import { ProtectedRoute, PublicOnlyRoute } from '@/components/auth/ProtectedRoute';
 import { ROUTES } from '@/constants/routes';
 import AdminDashboardPage from '@/pages/admin/AdminDashboardPage';
 import AssistantPage from '@/pages/assistant/AssistantPage';
@@ -28,22 +29,28 @@ export function AppRoutes() {
       <Route path={ROUTES.ABOUT} element={<AboutPage />} />
 
       {/* Authentication Routes */}
-      <Route path={ROUTES.LOGIN} element={<LoginPage />} />
-      <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
+      <Route element={<PublicOnlyRoute />}>
+        <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+        <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
+      </Route>
 
-      {/* Workspace & Dashboard Shells */}
-      <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
-      <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
-      <Route path={ROUTES.PREFERENCES} element={<PreferencesPage />} />
-      <Route path={ROUTES.MY_LISTINGS} element={<MyListingsPage />} />
-      <Route path={ROUTES.SAVED} element={<SavedPage />} />
-      <Route path={ROUTES.MATCHES} element={<MatchesPage />} />
-      <Route path={ROUTES.RECOMMENDATIONS} element={<RecommendationsPage />} />
-      <Route path={ROUTES.ASSISTANT} element={<AssistantPage />} />
-      <Route path={ROUTES.VERIFICATION} element={<VerificationPage />} />
+      {/* Protected Workspace Routes */}
+      <Route element={<ProtectedRoute />}>
+        <Route path={ROUTES.DASHBOARD} element={<DashboardPage />} />
+        <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
+        <Route path={ROUTES.PREFERENCES} element={<PreferencesPage />} />
+        <Route path={ROUTES.MY_LISTINGS} element={<MyListingsPage />} />
+        <Route path={ROUTES.SAVED} element={<SavedPage />} />
+        <Route path={ROUTES.MATCHES} element={<MatchesPage />} />
+        <Route path={ROUTES.RECOMMENDATIONS} element={<RecommendationsPage />} />
+        <Route path={ROUTES.ASSISTANT} element={<AssistantPage />} />
+        <Route path={ROUTES.VERIFICATION} element={<VerificationPage />} />
+      </Route>
 
-      {/* Administration Shell */}
-      <Route path={ROUTES.ADMIN} element={<AdminDashboardPage />} />
+      {/* Protected Administration Route */}
+      <Route element={<ProtectedRoute requiredRoles={['admin']} />}>
+        <Route path={ROUTES.ADMIN} element={<AdminDashboardPage />} />
+      </Route>
 
       {/* Fallback */}
       <Route path="*" element={<NotFoundPage />} />

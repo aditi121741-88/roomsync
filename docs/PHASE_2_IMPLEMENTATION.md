@@ -1,12 +1,12 @@
-# RoomSync — Phase 2B Implementation Summary (FastAPI Backend Foundation)
+# RoomSync — Phase 2B–2D Implementation Summary
 
-This document summarizes the **Phase 2B Python FastAPI Backend Foundation** implemented under `backend/`.
+This document summarizes the **Phase 2B/2C FastAPI Backend Foundation** (`backend/`) and **Phase 2D Frontend Remediation & Supabase Authentication**.
 
 ---
 
 ## 1. Implemented Architecture
 
-- **Runtime & Framework**: Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.x, Alembic.
+- **Runtime & Framework**: React 19 + TypeScript + Vite 8 + Tailwind CSS v4 frontend; Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.x, Alembic backend.
 - **Database Mapping (`backend/app/db/base.py`)**: Maps cleanly to existing Supabase PostgreSQL tables (`profiles`, `properties`, `property_images`, `property_amenities`) without recreating or modifying the 18 existing Supabase tables.
 - **Connection Pooling (`backend/app/db/session.py`)**: Configured with `pool_pre_ping=True`, `pool_size`, `max_overflow`, `pool_timeout`, `pool_recycle`, and `connect_timeout=5`. Starts gracefully even when `DATABASE_URL` is unconfigured, returning structured `503` responses without exposing credentials.
 - **Security (`backend/app/core/security.py`, `backend/app/api/dependencies.py`)**:
@@ -21,15 +21,22 @@ This document summarizes the **Phase 2B Python FastAPI Backend Foundation** impl
 
 ---
 
-## 2. Frontend Integration Alignment
+## 2. Phase 2D Frontend Remediation & Supabase Authentication
 
-- `src/services/api/properties.service.ts` sends `property_type` and maps FastAPI's `{ items, pagination: { page, page_size, total, total_pages } }` payload into the frontend's typed `PaginatedResponse<PropertyListing>`.
-- `src/services/api/client.ts` surfaces actual HTTP status codes, endpoints, non-JSON fallback errors, and network errors without falling back to mock data.
+- **Property Mapping & UI (`src/services/api/properties.service.ts`, `PropertyCard.tsx`, `PropertyDetailDialog.tsx`, `PropertyFilterBar.tsx`)**:
+  - Explicitly supports `entire_flat`, `private_room`, `shared_room`, `pg`, `coliving` (plus `studio`, `shared_apartment`, `co_living`).
+  - Unknown property types remain `null` (preserving `rawPropertyType`) instead of silently converting to `shared_apartment`.
+  - Never treats `occupancy_capacity` as bedrooms or fabricates bathrooms, floor area, rent, deposit, or verification state. Hides unavailable (`null`) attributes in UI and defaults sort to `newest` (`Newest First`).
+  - Public `GET /api/v1/properties` requests pass `skipAuth: true` so bearer tokens are not unnecessarily sent.
+- **Supabase Auth Integration (`src/services/auth/supabaseClient.ts`, `supabaseAuth.ts`, `AuthContext.tsx`, `ProtectedRoute.tsx`, `users.service.ts`)**:
+  - Connects `@supabase/supabase-js` exclusively for Auth/session management (`signUp`, `signInWithPassword`, `signOut`, session restoration, Supabase-managed token refresh, and `onAuthStateChange` subscription cleanup).
+  - Signup sends only `full_name` metadata and never assigns admin/moderator roles or writes to `private.user_roles` / `profiles` from the browser.
+  - Connects `apiClient.setTokenProvider(supabaseAuthService)` and fetches `GET /api/v1/users/me` when authenticated, handling `401`/`403` errors cleanly.
+  - Protects workspace routes with `ProtectedRoute` and restricts `/admin` to `admin` role.
 
 ---
 
-## 3. Scope Deferred to Later Phases
+## 3. Scope Deferred to Phase 3
 
-- Supabase Auth browser login/registration wiring (`AuthProvider`, route guards, token attachment)
-- Flatmate matching, Scikit-learn scoring, Gemini AI assistant, owner listing mutations, verification uploads, and admin moderation endpoints
-- Live Supabase PostgreSQL connection testing (requires configuring private `DATABASE_URL` and `SUPABASE_SECRET_KEY` in `backend/.env`)
+- Profile editing mutations, preference saving, owner listing creation/edits, flatmate matching, Scikit-learn scoring, Gemini AI assistant, verification document uploads, and admin moderation mutations
+- Live Supabase PostgreSQL connection verification and property status `CHECK` constraint reconciliation (requires configuring private `DATABASE_URL` and `SUPABASE_SECRET_KEY` in `backend/.env`)

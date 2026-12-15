@@ -1,31 +1,42 @@
-export type UserRole = 'seeker' | 'owner' | 'admin';
+export type UserRole = 'seeker' | 'owner' | 'admin' | 'moderator';
 
 export type VerificationStatus = 'not_started' | 'pending_review' | 'verified' | 'rejected';
 
-export type PropertyCategory = 'private_room' | 'shared_apartment' | 'studio' | 'co_living';
+export type PropertyCategory =
+  | 'entire_flat'
+  | 'private_room'
+  | 'shared_room'
+  | 'pg'
+  | 'coliving'
+  | 'shared_apartment'
+  | 'studio'
+  | 'co_living';
 
 export type FurnishingType = 'fully_furnished' | 'semi_furnished' | 'unfurnished';
 
-export type PropertySortOption = 'recommended' | 'rent_asc' | 'rent_desc' | 'newest';
+export type PropertySortOption = 'newest' | 'rent_asc' | 'rent_desc' | 'recommended';
 
 export interface PropertyListing {
   id: string;
   title: string;
-  category: PropertyCategory;
-  furnishing: FurnishingType;
+  category: PropertyCategory | null;
+  rawPropertyType?: string | null;
+  furnishing: FurnishingType | null;
   city: string;
   locality: string;
-  monthlyRent: number;
-  securityDeposit: number;
-  availableFrom: string;
-  bedrooms: number;
-  bathrooms: number;
-  areaSqFt: number;
+  monthlyRent: number | null;
+  securityDeposit: number | null;
+  availableFrom: string | null;
+  occupancyCapacity?: number | null;
+  availableBeds?: number | null;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  areaSqFt: number | null;
   amenities: string[];
-  imageUrl: string;
+  imageUrl: string | null;
   imageAlt: string;
-  ownerDisplayName: string;
-  verificationState: VerificationStatus;
+  ownerDisplayName: string | null;
+  verificationState: VerificationStatus | null;
   isDevelopmentFixture: boolean;
 }
 
@@ -83,12 +94,19 @@ export interface FlatmateFilters {
 export interface UserProfile {
   id: string;
   fullName: string;
-  email: string;
-  role: UserRole;
-  city: string;
+  email: string | null;
+  avatarUrl: string | null;
+  bio: string | null;
+  city: string | null;
+  preferredLocalities: string[];
   occupation: string;
-  verificationStatus: VerificationStatus;
-  profileCompletionPercent: number;
+  institution: string | null;
+  profileVisibility: string;
+  accountStatus: string;
+  role: UserRole;
+  roles: string[];
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AssistantMessage {

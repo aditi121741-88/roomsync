@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import { ArrowRight, Bookmark, CheckCircle2, Clock, Sparkles, Users } from 'lucide-react';
+import { AlertCircle, ArrowRight, Bookmark, CheckCircle2, Clock, Sparkles, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { EmptyState } from '@/components/common/EmptyState';
 import { FlatmateCard } from '@/components/flatmate/FlatmateCard';
 import { FlatmateDetailDialog } from '@/components/flatmate/FlatmateDetailDialog';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { PropertyCard } from '@/components/property/PropertyCard';
 import { PropertyDetailDialog } from '@/components/property/PropertyDetailDialog';
 import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/common/EmptyState';
 import { ENV_CONFIG } from '@/constants/env';
 import { ROUTES } from '@/constants/routes';
+import { useAuth } from '@/features/auth';
 import { useSavedItems } from '@/hooks/useSavedItems';
+import { ApiError } from '@/services/api/client';
 import {
   FIXTURE_ACTIVITY,
   FIXTURE_FLATMATES,
@@ -19,6 +21,7 @@ import {
 import type { FlatmateCandidate, PropertyListing } from '@/types/domain';
 
 export default function DashboardPage() {
+  const { profile, authUser, isProfileLoading, profileError, refreshProfile } = useAuth();
   const { savedPropertyIds, savedFlatmateIds, toggleSavedProperty, toggleSavedFlatmate } =
     useSavedItems();
   const [selectedProperty, setSelectedProperty] = useState<PropertyListing | null>(null);
@@ -32,63 +35,96 @@ export default function DashboardPage() {
     ? FIXTURE_PROPERTIES.filter((p) => savedPropertyIds.includes(p.id))
     : [];
 
+  const displayName =
+    profile?.fullName ||
+    (typeof authUser?.user_metadata?.full_name === 'string'
+      ? authUser.user_metadata.full_name
+      : null) ||
+    authUser?.email ||
+    'Account';
+
   return (
     <DashboardLayout
-      title="User Dashboard"
-      subtitle="Unauthenticated Phase 1 workspace shell summarizing planned dashboard sections."
+      title={`Welcome, ${displayName}`}
+      subtitle="Authenticated RoomSync workspace backed by Supabase Auth and FastAPI."
       breadcrumbCurrent="Dashboard"
     >
+      {profileError ? (
+        <div
+          role="alert"
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-white p-4 text-sm"
+        >
+          <div className="flex items-start gap-2.5 text-red-800">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+            <div>
+              <p className="font-semibold text-slate-900">
+                Unable to load user profile from FastAPI (`GET /api/v1/users/me`)
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                {profileError instanceof ApiError && profileError.status > 0
+                  ? `HTTP ${profileError.status} (${profileError.code}): ${profileError.message}`
+                  : profileError.message}
+              </p>
+            </div>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => void refreshProfile()}>
+            Retry profile fetch
+          </Button>
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Profile Completion Placeholder */}
+        {/* Account Status Summary */}
         <section
-          aria-label="Profile completion"
+          aria-label="Account summary"
           className="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-7"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Profile Completion (Phase 1 Shell)
-              </h2>
+              <h2 className="text-base font-semibold text-slate-900">Account Summary</h2>
               <p className="mt-0.5 text-xs text-slate-600">
-                Complete these steps once Supabase Auth and FastAPI connect in Phase 2.
+                {isProfileLoading
+                  ? 'Loading verified profile from FastAPI...'
+                  : profile
+                    ? `Signed in as ${profile.fullName} (${profile.role})`
+                    : 'Supabase session active; awaiting FastAPI profile sync.'}
               </p>
             </div>
-            <span className="font-mono text-sm font-semibold text-blue-900 tabular-nums">
-              35%
-            </span>
-          </div>
-
-          <div
-            aria-label="Profile completion progress"
-            className="mt-4 h-2 w-full overflow-hidden rounded-full bg-slate-100"
-          >
-            <div className="h-full w-[35%] rounded-full bg-blue-800" />
+            {profile ? (
+              <span className="font-mono text-xs font-semibold uppercase text-teal-800">
+                {profile.accountStatus}
+              </span>
+            ) : null}
           </div>
 
           <ul className="mt-5 space-y-2.5 text-sm text-slate-700">
             <li className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-teal-700" />
-                Explore Phase 1 marketplace structure
+                Supabase Auth session active
               </span>
-              <span className="text-xs text-slate-500">Ready</span>
+              <span className="text-xs text-slate-500">{authUser?.email ?? 'Authenticated'}</span>
             </li>
             <li className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-slate-400" />
-                Connect lifestyle preferences
+                {profile ? (
+                  <CheckCircle2 className="h-4 w-4 text-teal-700" />
+                ) : (
+                  <Clock className="h-4 w-4 text-slate-400" />
+                )}
+                FastAPI profile record (`GET /api/v1/users/me`)
               </span>
-              <Link to={ROUTES.PREFERENCES} className="text-xs font-medium text-blue-800 hover:underline">
-                Open shell
+              <Link to={ROUTES.PROFILE} className="text-xs font-medium text-blue-800 hover:underline">
+                View profile
               </Link>
             </li>
             <li className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-slate-400" />
-                Submit identity verification
+                Browse live accommodation listings
               </span>
-              <Link to={ROUTES.VERIFICATION} className="text-xs font-medium text-blue-800 hover:underline">
-                View requirements
+              <Link to={ROUTES.EXPLORE} className="text-xs font-medium text-blue-800 hover:underline">
+                Explore
               </Link>
             </li>
           </ul>
@@ -101,12 +137,12 @@ export default function DashboardPage() {
         >
           <h2 className="text-base font-semibold text-slate-900">Recent Activity</h2>
           <p className="mt-0.5 text-xs text-slate-600">
-            Workspace status and Phase 1 milestones.
+            Workspace status and account activity.
           </p>
           {activityItems.length === 0 ? (
             <p className="mt-4 text-sm text-slate-600">
-              No activity loaded. Connect FastAPI and Supabase Auth in Phase 2 or enable
-              VITE_DEVELOPMENT_MOCK_MODE=true locally.
+              No recent activity recorded yet. Activity feeds will populate as enquiries and matches
+              are wired in later phases.
             </p>
           ) : (
             <ul className="mt-4 divide-y divide-slate-100">
@@ -168,12 +204,12 @@ export default function DashboardPage() {
       </section>
 
       {/* Recommended Properties Section */}
-      <section aria-label="Sample recommended properties" className="mt-8">
+      <section aria-label="Recommended properties" className="mt-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-teal-700" />
             <h2 className="text-lg font-semibold text-slate-900">
-              Recommended Properties (Sample Fixture Preview)
+              {isMockMode ? 'Recommended Properties (Sample Fixture Preview)' : 'Recommended Properties'}
             </h2>
           </div>
           <Link
@@ -189,8 +225,8 @@ export default function DashboardPage() {
           <div className="mt-4">
             <EmptyState
               icon={Sparkles}
-              title="No recommended properties loaded"
-              description="Mock mode is disabled. Connect FastAPI /api/v1 endpoints in Phase 2 to populate personalized property recommendations."
+              title="No personalized property recommendations yet"
+              description="Personalized ranking connects in Phase 3. Browse live properties on the Explore page."
             />
           </div>
         ) : (
@@ -209,12 +245,12 @@ export default function DashboardPage() {
       </section>
 
       {/* Flatmate Recommendation Section */}
-      <section aria-label="Sample flatmate recommendations" className="mt-10">
+      <section aria-label="Flatmate recommendations" className="mt-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-teal-700" />
             <h2 className="text-lg font-semibold text-slate-900">
-              Flatmate Suggestions (Sample Placeholder Data)
+              {isMockMode ? 'Flatmate Suggestions (Sample Placeholder Data)' : 'Flatmate Suggestions'}
             </h2>
           </div>
           <Link
@@ -231,7 +267,7 @@ export default function DashboardPage() {
             <EmptyState
               icon={Users}
               title="No flatmate suggestions loaded"
-              description="Mock mode is disabled. Connect FastAPI + Scikit-learn matching endpoints in Phase 2 to view flatmate suggestions."
+              description="Flatmate compatibility matching connects in Phase 3 via FastAPI."
             />
           </div>
         ) : (

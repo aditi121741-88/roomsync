@@ -1,35 +1,27 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff, Info, Loader2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, MailCheck } from 'lucide-react';
 import { Controller, useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/primitives';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { ROUTES } from '@/constants/routes';
-import { registerSchema, type RegisterFormValues } from '@/schemas/auth.schema';
-import { supabaseAuthService } from '@/services/auth/supabaseAuth';
+import { registerSchema, type RegisterFormValues, useAuth } from '@/features/auth';
 
 export default function RegisterPage() {
+  const navigate = useNavigate();
+  const { signUp, configuration } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [validationPreview, setValidationPreview] = useState<{
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [pendingConfirmation, setPendingConfirmation] = useState<{
     email: string;
     fullName: string;
-    role: string;
     message: string;
   } | null>(null);
-
-  const authConfig = supabaseAuthService.getConfigurationState();
 
   const {
     register,
@@ -41,7 +33,6 @@ export default function RegisterPage() {
     defaultValues: {
       fullName: '',
       email: '',
-      role: 'seeker',
       password: '',
       confirmPassword: '',
       acceptTerms: false,
@@ -49,11 +40,21 @@ export default function RegisterPage() {
   });
 
   const onSubmit = async (values: RegisterFormValues) => {
-    const result = await supabaseAuthService.signUp(values);
-    setValidationPreview({
-      email: values.email,
-      fullName: values.fullName,
-      role: values.role === 'seeker' ? 'Room / Flatmate Seeker' : 'Property Owner / Host',
+    setAuthError(null);
+    const result = await signUp(values);
+    if (!result.ok) {
+      setAuthError(result.message);
+      return;
+    }
+
+    if (result.session && !result.emailConfirmationPending) {
+      navigate(ROUTES.DASHBOARD, { replace: true });
+      return;
+    }
+
+    setPendingConfirmation({
+      email: values.email.trim(),
+      fullName: values.fullName.trim(),
       message: result.message,
     });
   };
@@ -62,47 +63,46 @@ export default function RegisterPage() {
     <PublicLayout>
       <div className="mx-auto flex max-w-lg flex-col justify-center px-4 py-12 sm:px-6">
         <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
-          {validationPreview ? (
+          {pendingConfirmation ? (
             <div className="py-2">
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-700">
-                <Info className="h-6 w-6" />
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-teal-200 bg-teal-50 text-teal-700">
+                <MailCheck className="h-6 w-6" />
               </div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                Form Validated — Account Not Created
+                Confirm your email address
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                {validationPreview.message}
+                {pendingConfirmation.message}
               </p>
 
               <dl className="mt-6 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
                 <div className="flex justify-between gap-4">
                   <dt className="text-slate-500">Full name</dt>
-                  <dd className="font-medium text-slate-900">{validationPreview.fullName}</dd>
+                  <dd className="font-medium text-slate-900">{pendingConfirmation.fullName}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
                   <dt className="text-slate-500">Email</dt>
-                  <dd className="font-medium text-slate-900">{validationPreview.email}</dd>
+                  <dd className="font-medium text-slate-900">{pendingConfirmation.email}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Selected role</dt>
-                  <dd className="font-medium text-slate-900">{validationPreview.role}</dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Authentication state</dt>
-                  <dd className="font-medium text-amber-800">Not authenticated (Phase 1)</dd>
+                  <dt className="text-slate-500">Status</dt>
+                  <dd className="inline-flex items-center gap-1.5 font-medium text-teal-800">
+                    <CheckCircle2 className="h-4 w-4" />
+                    Awaiting email verification
+                  </dd>
                 </div>
               </dl>
 
               <div className="mt-6 flex flex-wrap gap-3">
+                <Button asChild variant="primary">
+                  <Link to={ROUTES.LOGIN}>Go to Sign in</Link>
+                </Button>
                 <Button
                   type="button"
-                  variant="primary"
-                  onClick={() => setValidationPreview(null)}
+                  variant="outline"
+                  onClick={() => setPendingConfirmation(null)}
                 >
-                  Edit form inputs
-                </Button>
-                <Button asChild variant="outline">
-                  <Link to={ROUTES.EXPLORE}>Browse Listings</Link>
+                  Use another email
                 </Button>
               </div>
             </div>
@@ -113,14 +113,29 @@ export default function RegisterPage() {
                   Create your RoomSync account
                 </h1>
                 <p className="mt-1.5 text-sm text-slate-600">
-                  Preview the registration validation schema prepared for Phase 2 Supabase Auth.
+                  Register with Supabase Auth to access your workspace, saved homes, and profile.
                 </p>
               </div>
 
-              <div className="mb-6 flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-800" />
-                <p>{authConfig.phaseNotice}</p>
-              </div>
+              {!configuration.configured ? (
+                <div
+                  role="alert"
+                  className="mb-6 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                  <p>{configuration.notice}</p>
+                </div>
+              ) : null}
+
+              {authError ? (
+                <div
+                  role="alert"
+                  className="mb-5 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3.5 text-xs text-red-800"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                  <p>{authError}</p>
+                </div>
+              ) : null}
 
               <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
                 <div className="space-y-1.5">
@@ -148,28 +163,6 @@ export default function RegisterPage() {
                   />
                   {errors.email ? (
                     <p className="text-xs text-red-600">{errors.email.message}</p>
-                  ) : null}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label>I am joining as</Label>
-                  <Controller
-                    control={control}
-                    name="role"
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger aria-label="Account role">
-                          <SelectValue placeholder="Select account role" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="seeker">Room / Flatmate Seeker</SelectItem>
-                          <SelectItem value="owner">Property Owner / Host</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  {errors.role ? (
-                    <p className="text-xs text-red-600">{errors.role.message}</p>
                   ) : null}
                 </div>
 
@@ -248,8 +241,8 @@ export default function RegisterPage() {
                       htmlFor="reg-terms"
                       className="text-xs font-normal leading-relaxed text-slate-600"
                     >
-                      I understand Phase 1 validates this form locally without creating an account
-                      or signing me in.
+                      I agree to the RoomSync terms of use and acknowledge that account permissions
+                      are managed on the server.
                     </Label>
                   </div>
                   {errors.acceptTerms ? (
@@ -257,14 +250,19 @@ export default function RegisterPage() {
                   ) : null}
                 </div>
 
-                <Button type="submit" variant="primary" className="w-full" disabled={isSubmitting}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="w-full"
+                  disabled={isSubmitting || !configuration.configured}
+                >
                   {isSubmitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Validating form...
+                      Creating account...
                     </>
                   ) : (
-                    'Validate registration form'
+                    'Create account'
                   )}
                 </Button>
               </form>

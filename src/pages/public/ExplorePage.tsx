@@ -43,7 +43,7 @@ export default function ExplorePage() {
   const [maxBudgetInput, setMaxBudgetInput] = useState('');
   const [category, setCategory] = useState<PropertyCategory | 'all'>('all');
   const [furnishing, setFurnishing] = useState<FurnishingType | 'all'>('all');
-  const [sort, setSort] = useState<PropertySortOption>('recommended');
+  const [sort, setSort] = useState<PropertySortOption>('newest');
   const [page, setPage] = useState(1);
   const [isPreviewingLoading, setIsPreviewingLoading] = useState(false);
   const [selectedProperty, setSelectedProperty] = useState<PropertyListing | null>(null);
@@ -103,7 +103,7 @@ export default function ExplorePage() {
     setMaxBudgetInput('');
     setCategory('all');
     setFurnishing('all');
-    setSort('recommended');
+    setSort('newest');
     setPage(1);
   };
 

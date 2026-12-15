@@ -22,11 +22,34 @@ export function PropertyCard({
   onToggleSave,
   onSelect,
 }: PropertyCardProps) {
+  const categoryLabel = formatPropertyCategory(property.category, property.rawPropertyType);
+  const furnishingLabel = formatFurnishing(property.furnishing);
+
+  const specParts: string[] = [];
+  if (property.bedrooms !== null) {
+    specParts.push(`${property.bedrooms} Bed`);
+  }
+  if (property.bathrooms !== null) {
+    specParts.push(`${property.bathrooms} Bath`);
+  }
+  if (property.areaSqFt !== null && property.areaSqFt > 0) {
+    specParts.push(`${property.areaSqFt} sq.ft`);
+  }
+  if (property.occupancyCapacity !== null && property.occupancyCapacity !== undefined) {
+    specParts.push(`Capacity ${property.occupancyCapacity}`);
+  }
+  if (property.availableBeds !== null && property.availableBeds !== undefined) {
+    specParts.push(`${property.availableBeds} beds available`);
+  }
+  if (furnishingLabel) {
+    specParts.push(furnishingLabel);
+  }
+
   return (
     <article className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-colors duration-150 hover:border-slate-300">
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
         <SafeImage
-          src={property.imageUrl}
+          src={property.imageUrl ?? ''}
           alt={property.imageAlt}
           fallbackTitle={property.title}
           className="transition-transform duration-300 group-hover:scale-[1.02]"
@@ -50,13 +73,19 @@ export function PropertyCard({
       <div className="flex flex-1 flex-col justify-between p-5">
         <div>
           <p className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-            <span>{property.locality}, {property.city}</span>
-            <span aria-hidden="true">·</span>
-            <span>{formatPropertyCategory(property.category)}</span>
+            <span>
+              {property.locality}, {property.city}
+            </span>
+            {categoryLabel ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{categoryLabel}</span>
+              </>
+            ) : null}
             {property.isDevelopmentFixture ? (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="text-teal-700 font-medium">Sample fixture</span>
+                <span className="font-medium text-teal-700">Sample fixture</span>
               </>
             ) : null}
           </p>
@@ -65,23 +94,28 @@ export function PropertyCard({
             {property.title}
           </h3>
 
-          <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-600 tabular-nums">
-            <span>{property.bedrooms} Bed</span>
-            <span aria-hidden="true">·</span>
-            <span>{property.bathrooms} Bath</span>
-            <span aria-hidden="true">·</span>
-            <span>{property.areaSqFt} sq.ft</span>
-            <span aria-hidden="true">·</span>
-            <span>{formatFurnishing(property.furnishing)}</span>
-          </p>
+          {specParts.length > 0 ? (
+            <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-600 tabular-nums">
+              {specParts.map((part, index) => (
+                <span key={part} className="inline-flex items-center gap-1.5">
+                  {index > 0 ? <span aria-hidden="true">·</span> : null}
+                  <span>{part}</span>
+                </span>
+              ))}
+            </p>
+          ) : null}
         </div>
 
         <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
           <div>
-            <p className="text-lg font-bold tracking-tight text-slate-900 tabular-nums">
-              {formatCurrencyINR(property.monthlyRent)}
-              <span className="text-xs font-normal text-slate-500"> / mo</span>
-            </p>
+            {property.monthlyRent !== null ? (
+              <p className="text-lg font-bold tracking-tight text-slate-900 tabular-nums">
+                {formatCurrencyINR(property.monthlyRent)}
+                <span className="text-xs font-normal text-slate-500"> / mo</span>
+              </p>
+            ) : (
+              <p className="text-sm font-medium text-slate-600">Rent on request</p>
+            )}
           </div>
           <Button variant="outline" size="sm" onClick={() => onSelect(property)}>
             View details

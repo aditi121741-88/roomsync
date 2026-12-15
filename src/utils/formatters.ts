@@ -15,9 +15,20 @@ export function formatCurrencyINR(amount: number): string {
   }).format(amount);
 }
 
-export function formatPropertyCategory(category: PropertyCategory): string {
+export function formatPropertyCategory(
+  category: PropertyCategory | null,
+  rawFallback?: string | null,
+): string | null {
+  if (!category) {
+    const trimmed = rawFallback?.trim();
+    return trimmed ? trimmed.replace(/_/g, ' ') : null;
+  }
   const labels: Record<PropertyCategory, string> = {
+    entire_flat: 'Entire Flat',
     private_room: 'Private Room',
+    shared_room: 'Shared Room',
+    pg: 'PG Accommodation',
+    coliving: 'Co-Living',
     shared_apartment: 'Shared Apartment',
     studio: 'Studio',
     co_living: 'Co-Living Suite',
@@ -25,7 +36,10 @@ export function formatPropertyCategory(category: PropertyCategory): string {
   return labels[category];
 }
 
-export function formatFurnishing(furnishing: FurnishingType): string {
+export function formatFurnishing(furnishing: FurnishingType | null): string | null {
+  if (!furnishing) {
+    return null;
+  }
   const labels: Record<FurnishingType, string> = {
     fully_furnished: 'Fully Furnished',
     semi_furnished: 'Semi-Furnished',
@@ -62,9 +76,12 @@ export function formatWorkMode(mode: WorkMode): string {
   return labels[mode];
 }
 
-export function formatVerificationStatus(status: VerificationStatus): string {
+export function formatVerificationStatus(status: VerificationStatus | null): string | null {
+  if (!status) {
+    return null;
+  }
   const labels: Record<VerificationStatus, string> = {
-    not_started: 'Not verified (Phase 1)',
+    not_started: 'Not verified',
     pending_review: 'Pending review',
     verified: 'Verified',
     rejected: 'Action required',

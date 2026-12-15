@@ -1,21 +1,39 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff, Info, Loader2 } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ROUTES } from '@/constants/routes';
-import { loginSchema, type LoginFormValues } from '@/schemas/auth.schema';
-import { supabaseAuthService } from '@/services/auth/supabaseAuth';
+import { loginSchema, type LoginFormValues, useAuth } from '@/features/auth';
+
+function resolvePostLoginPath(state: unknown): string {
+  if (
+    state &&
+    typeof state === 'object' &&
+    'from' in state &&
+    state.from &&
+    typeof state.from === 'object' &&
+    'pathname' in state.from &&
+    typeof state.from.pathname === 'string'
+  ) {
+    const pathname = state.from.pathname;
+    if (pathname.startsWith('/') && !pathname.startsWith('//')) {
+      return pathname;
+    }
+  }
+  return ROUTES.DASHBOARD;
+}
 
 export default function LoginPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { signIn, configuration } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
-  const [placeholderNotice, setPlaceholderNotice] = useState<string | null>(null);
-
-  const authConfig = supabaseAuthService.getConfigurationState();
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const {
     register,
@@ -30,9 +48,13 @@ export default function LoginPage() {
   });
 
   const onSubmit = async (values: LoginFormValues) => {
-    setPlaceholderNotice(null);
-    const result = await supabaseAuthService.signInWithPassword(values);
-    setPlaceholderNotice(result.message);
+    setAuthError(null);
+    const result = await signIn(values);
+    if (!result.ok) {
+      setAuthError(result.message);
+      return;
+    }
+    navigate(resolvePostLoginPath(location.state), { replace: true });
   };
 
   return (
@@ -42,22 +64,27 @@ export default function LoginPage() {
           <div className="mb-6">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">Sign in to RoomSync</h1>
             <p className="mt-1.5 text-sm text-slate-600">
-              Preview the login validation flow prepared for Phase 2 Supabase Auth.
+              Sign in with your Supabase account to access your RoomSync workspace.
             </p>
           </div>
 
-          <div className="mb-6 flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-800" />
-            <p>{authConfig.phaseNotice}</p>
-          </div>
-
-          {placeholderNotice ? (
+          {!configuration.configured ? (
             <div
-              role="status"
-              className="mb-5 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900"
+              role="alert"
+              className="mb-6 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900"
             >
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-              <p>{placeholderNotice}</p>
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <p>{configuration.notice}</p>
+            </div>
+          ) : null}
+
+          {authError ? (
+            <div
+              role="alert"
+              className="mb-5 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3.5 text-xs text-red-800"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+              <p>{authError}</p>
             </div>
           ) : null}
 
@@ -103,14 +130,19 @@ export default function LoginPage() {
               ) : null}
             </div>
 
-            <Button type="submit" variant="primary" className="w-full" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              variant="primary"
+              className="w-full"
+              disabled={isSubmitting || !configuration.configured}
+            >
               {isSubmitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Validating...
+                  Signing in...
                 </>
               ) : (
-                'Validate sign-in form'
+                'Sign in'
               )}
             </Button>
           </form>

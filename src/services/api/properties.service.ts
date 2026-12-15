@@ -10,7 +10,7 @@ import type {
   VerificationStatus,
 } from '@/types/domain';
 
-interface BackendPropertyImage {
+export interface BackendPropertyImage {
   id: string;
   storage_path: string;
   public_url?: string | null;
@@ -18,34 +18,34 @@ interface BackendPropertyImage {
   display_order?: number;
 }
 
-interface BackendPropertyItem {
+export interface BackendPropertyItem {
   id: string;
   title: string;
-  property_type?: string;
-  category?: PropertyCategory;
+  property_type?: string | null;
+  category?: PropertyCategory | null;
   furnishing?: string | null;
   city: string;
   locality: string;
   per_person_rent?: number | null;
   total_rent?: number | null;
-  monthlyRent?: number;
+  monthlyRent?: number | null;
   deposit_amount?: number | null;
-  securityDeposit?: number;
+  securityDeposit?: number | null;
   available_from?: string | null;
-  availableFrom?: string;
-  occupancy_capacity?: number;
-  available_beds?: number;
-  bedrooms?: number;
-  bathrooms?: number;
-  areaSqFt?: number;
-  amenities?: string[];
+  availableFrom?: string | null;
+  occupancy_capacity?: number | null;
+  available_beds?: number | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  areaSqFt?: number | null;
+  amenities?: string[] | null;
   images?: BackendPropertyImage[];
-  imageUrl?: string;
-  imageAlt?: string;
-  owner_display_name?: string;
-  ownerDisplayName?: string;
-  verification_status?: string;
-  verificationState?: VerificationStatus;
+  imageUrl?: string | null;
+  imageAlt?: string | null;
+  owner_display_name?: string | null;
+  ownerDisplayName?: string | null;
+  verification_status?: string | null;
+  verificationState?: VerificationStatus | null;
 }
 
 interface BackendPaginationMeta {
@@ -63,58 +63,90 @@ interface BackendPropertyListResponse {
   pagination: BackendPaginationMeta;
 }
 
-function normalizeCategory(raw?: string): PropertyCategory {
+const SUPPORTED_CATEGORIES = new Set<PropertyCategory>([
+  'entire_flat',
+  'private_room',
+  'shared_room',
+  'pg',
+  'coliving',
+  'shared_apartment',
+  'studio',
+  'co_living',
+]);
+
+export function normalizeCategory(raw?: string | null): PropertyCategory | null {
+  if (!raw) {
+    return null;
+  }
+  const normalized = raw.trim().toLowerCase() as PropertyCategory;
+  return SUPPORTED_CATEGORIES.has(normalized) ? normalized : null;
+}
+
+export function normalizeFurnishing(raw?: string | null): FurnishingType | null {
+  if (!raw) {
+    return null;
+  }
+  const normalized = raw.trim().toLowerCase();
   if (
-    raw === 'private_room' ||
-    raw === 'shared_apartment' ||
-    raw === 'studio' ||
-    raw === 'co_living'
+    normalized === 'fully_furnished' ||
+    normalized === 'semi_furnished' ||
+    normalized === 'unfurnished'
   ) {
-    return raw;
+    return normalized;
   }
-  return 'shared_apartment';
+  return null;
 }
 
-function normalizeFurnishing(raw?: string | null): FurnishingType {
-  if (raw === 'fully_furnished' || raw === 'semi_furnished' || raw === 'unfurnished') {
-    return raw;
+export function normalizeVerificationStatus(raw?: string | null): VerificationStatus | null {
+  if (!raw) {
+    return null;
   }
-  return 'semi_furnished';
-}
-
-function normalizeVerificationStatus(raw?: string): VerificationStatus {
-  if (raw === 'approved' || raw === 'verified') {
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === 'approved' || normalized === 'verified') {
     return 'verified';
   }
-  if (raw === 'pending_review' || raw === 'rejected' || raw === 'not_started') {
-    return raw;
+  if (
+    normalized === 'pending_review' ||
+    normalized === 'rejected' ||
+    normalized === 'not_started'
+  ) {
+    return normalized;
   }
-  return 'not_started';
+  return null;
 }
 
-function mapBackendProperty(item: BackendPropertyItem): PropertyListing {
+export function mapBackendProperty(item: BackendPropertyItem): PropertyListing {
   const primaryImage =
     item.images?.find((img) => img.is_primary) ?? item.images?.[0];
   const resolvedImageUrl =
-    item.imageUrl ?? primaryImage?.public_url ?? primaryImage?.storage_path ?? '';
+    item.imageUrl ?? primaryImage?.public_url ?? primaryImage?.storage_path ?? null;
+
+  const category = item.category ?? normalizeCategory(item.property_type);
+  const monthlyRent = item.monthlyRent ?? item.per_person_rent ?? item.total_rent ?? null;
+  const securityDeposit = item.securityDeposit ?? item.deposit_amount ?? null;
+  const availableFrom = item.availableFrom ?? item.available_from ?? null;
 
   return {
     id: item.id,
     title: item.title,
-    category: item.category ?? normalizeCategory(item.property_type),
+    category,
+    rawPropertyType: item.property_type ?? null,
     furnishing: normalizeFurnishing(item.furnishing),
     city: item.city,
     locality: item.locality,
-    monthlyRent: item.monthlyRent ?? item.per_person_rent ?? item.total_rent ?? 0,
-    securityDeposit: item.securityDeposit ?? item.deposit_amount ?? 0,
-    availableFrom: item.availableFrom ?? item.available_from ?? '',
-    bedrooms: item.bedrooms ?? item.occupancy_capacity ?? 1,
-    bathrooms: item.bathrooms ?? 1,
-    areaSqFt: item.areaSqFt ?? 0,
+    monthlyRent: typeof monthlyRent === 'number' ? monthlyRent : null,
+    securityDeposit: typeof securityDeposit === 'number' ? securityDeposit : null,
+    availableFrom,
+    occupancyCapacity:
+      typeof item.occupancy_capacity === 'number' ? item.occupancy_capacity : null,
+    availableBeds: typeof item.available_beds === 'number' ? item.available_beds : null,
+    bedrooms: typeof item.bedrooms === 'number' ? item.bedrooms : null,
+    bathrooms: typeof item.bathrooms === 'number' ? item.bathrooms : null,
+    areaSqFt: typeof item.areaSqFt === 'number' ? item.areaSqFt : null,
     amenities: Array.isArray(item.amenities) ? item.amenities : [],
-    imageUrl: resolvedImageUrl,
+    imageUrl: resolvedImageUrl && resolvedImageUrl.trim() ? resolvedImageUrl : null,
     imageAlt: item.imageAlt ?? `${item.title} in ${item.locality}, ${item.city}`,
-    ownerDisplayName: item.ownerDisplayName ?? item.owner_display_name ?? 'Verified Host',
+    ownerDisplayName: item.ownerDisplayName ?? item.owner_display_name ?? null,
     verificationState:
       item.verificationState ?? normalizeVerificationStatus(item.verification_status),
     isDevelopmentFixture: false,
@@ -127,6 +159,7 @@ export async function fetchProperties(
 ): Promise<PaginatedResponse<PropertyListing>> {
   if (!ENV_CONFIG.developmentMockMode) {
     const response = await apiClient.get<BackendPropertyListResponse>('/properties', {
+      skipAuth: true,
       params: {
         q: filters.query || undefined,
         city: filters.city === 'all' ? undefined : filters.city,
@@ -186,20 +219,29 @@ export async function fetchProperties(
     if (filters.locality !== 'all' && item.locality !== filters.locality) return false;
     if (filters.category !== 'all' && item.category !== filters.category) return false;
     if (filters.furnishing !== 'all' && item.furnishing !== filters.furnishing) return false;
-    if (filters.minBudget !== undefined && item.monthlyRent < filters.minBudget) return false;
-    if (filters.maxBudget !== undefined && item.monthlyRent > filters.maxBudget) return false;
+    if (
+      filters.minBudget !== undefined &&
+      (item.monthlyRent === null || item.monthlyRent < filters.minBudget)
+    ) {
+      return false;
+    }
+    if (
+      filters.maxBudget !== undefined &&
+      (item.monthlyRent === null || item.monthlyRent > filters.maxBudget)
+    ) {
+      return false;
+    }
     return true;
   });
 
   const sorted = [...filtered].sort((a, b) => {
     switch (filters.sort) {
       case 'rent_asc':
-        return a.monthlyRent - b.monthlyRent;
+        return (a.monthlyRent ?? Number.MAX_SAFE_INTEGER) - (b.monthlyRent ?? Number.MAX_SAFE_INTEGER);
       case 'rent_desc':
-        return b.monthlyRent - a.monthlyRent;
+        return (b.monthlyRent ?? -1) - (a.monthlyRent ?? -1);
       case 'newest':
-        return b.availableFrom.localeCompare(a.availableFrom);
-      case 'recommended':
+        return (b.availableFrom ?? '').localeCompare(a.availableFrom ?? '');
       default:
         return a.id.localeCompare(b.id);
     }

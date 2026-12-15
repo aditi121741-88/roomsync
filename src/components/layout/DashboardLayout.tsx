@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronRight, Menu } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ChevronRight, LogOut, Menu } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { DevelopmentModeBanner } from '@/components/common/DevelopmentModeBanner';
 import { DashboardSidebar } from '@/components/navigation/DashboardSidebar';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes';
+import { useAuth } from '@/features/auth';
 
 interface DashboardLayoutProps {
   title: string;
@@ -21,7 +22,14 @@ export function DashboardLayout({
   headerAction,
   children,
 }: DashboardLayoutProps) {
+  const navigate = useNavigate();
+  const { signOut } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate(ROUTES.LOGIN);
+  };
 
   return (
     <div className="flex min-h-screen bg-slate-50">
@@ -52,12 +60,22 @@ export function DashboardLayout({
               </nav>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               {headerAction ?? (
                 <Button asChild size="sm" variant="outline">
                   <Link to={ROUTES.EXPLORE}>Explore Listings</Link>
                 </Button>
               )}
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => void handleSignOut()}
+                className="hidden sm:inline-flex"
+              >
+                <LogOut className="h-4 w-4" />
+                Sign out
+              </Button>
             </div>
           </div>
         </header>

@@ -42,7 +42,7 @@ const FEATURED_PROPERTY_FILTERS: PropertyFilters = {
   locality: 'all',
   category: 'all',
   furnishing: 'all',
-  sort: 'recommended',
+  sort: 'newest',
   page: 1,
   pageSize: 3,
 };

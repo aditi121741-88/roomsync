@@ -125,8 +125,12 @@ export function PropertyFilterBar({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All categories</SelectItem>
-              <SelectItem value="studio">Studio</SelectItem>
+              <SelectItem value="entire_flat">Entire Flat</SelectItem>
               <SelectItem value="private_room">Private Room</SelectItem>
+              <SelectItem value="shared_room">Shared Room</SelectItem>
+              <SelectItem value="pg">PG Accommodation</SelectItem>
+              <SelectItem value="coliving">Co-Living</SelectItem>
+              <SelectItem value="studio">Studio</SelectItem>
               <SelectItem value="shared_apartment">Shared Apartment</SelectItem>
               <SelectItem value="co_living">Co-Living Suite</SelectItem>
             </SelectContent>
@@ -187,10 +191,9 @@ export function PropertyFilterBar({
               <SelectValue placeholder="Sort by" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="recommended">Default Order</SelectItem>
+              <SelectItem value="newest">Newest First</SelectItem>
               <SelectItem value="rent_asc">Rent: Low to High</SelectItem>
               <SelectItem value="rent_desc">Rent: High to Low</SelectItem>
-              <SelectItem value="newest">Earliest Available</SelectItem>
             </SelectContent>
           </Select>
         </div>
