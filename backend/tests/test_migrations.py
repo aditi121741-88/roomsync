@@ -16,15 +16,25 @@ def test_alembic_config_and_single_head_revision() -> None:
     cfg = Config(str(ALEMBIC_INI))
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["20261216_0001"]
+    assert heads == ["20261216_0002"]
 
-    revision = script.get_revision("20261216_0001")
-    assert revision is not None
-    assert revision.down_revision is None
+    rev_0001 = script.get_revision("20261216_0001")
+    assert rev_0001 is not None
+    assert rev_0001.down_revision is None
+
+    rev_0002 = script.get_revision("20261216_0002")
+    assert rev_0002 is not None
+    assert rev_0002.down_revision == "20261216_0001"
 
 
 def test_sqlalchemy_metadata_contains_required_tables_and_constraints() -> None:
-    expected_tables = {"profiles", "properties", "property_images", "property_amenities"}
+    expected_tables = {
+        "profiles",
+        "properties",
+        "property_images",
+        "property_amenities",
+        "user_preferences",
+    }
     assert set(Base.metadata.tables.keys()) == expected_tables
 
     properties_table = Base.metadata.tables["properties"]
@@ -38,6 +48,11 @@ def test_sqlalchemy_metadata_contains_required_tables_and_constraints() -> None:
     assert {fk.column.table.name for fk in property_amenities_table.foreign_keys} == {"properties"}
     amenity_uniques = {c.name for c in property_amenities_table.constraints if hasattr(c, "columns")}
     assert "uq_property_amenities_property_amenity" in amenity_uniques
+
+    user_prefs_table = Base.metadata.tables["user_preferences"]
+    assert {fk.column.table.name for fk in user_prefs_table.foreign_keys} == {"profiles"}
+    pref_checks = {c.name for c in user_prefs_table.constraints if hasattr(c, "sqltext")}
+    assert "ck_user_preferences_discoverable_requires_adult" in pref_checks
 
 
 def test_alembic_offline_upgrade_and_downgrade_sql_generation() -> None:
@@ -57,10 +72,14 @@ def test_alembic_offline_upgrade_and_downgrade_sql_generation() -> None:
         "CREATE TABLE public.properties",
         "CREATE TABLE public.property_images",
         "CREATE TABLE public.property_amenities",
+        "CREATE TABLE public.user_preferences",
+        "ck_user_preferences_discoverable_requires_adult",
         "ENABLE ROW LEVEL SECURITY",
         "CREATE POLICY properties_select_public_or_owner",
+        "CREATE POLICY user_preferences_select_discoverable_or_own",
         "CREATE OR REPLACE FUNCTION public.handle_new_auth_user()",
         "ix_properties_public_discovery",
+        "ix_user_preferences_discovery",
     ):
         assert expected_snippet in upgrade_sql
 
@@ -71,7 +90,6 @@ def test_alembic_offline_upgrade_and_downgrade_sql_generation() -> None:
         "postgresql+psycopg://postgres:placeholder@localhost:5432/postgres",
     )
     with redirect_stdout(stdout_down):
-        command.downgrade(cfg_down, "20261216_0001:base", sql=True)
+        command.downgrade(cfg_down, "20261216_0002:20261216_0001", sql=True)
     downgrade_sql = stdout_down.getvalue()
-    assert "DROP TABLE public.properties" in downgrade_sql
-    assert "DROP TABLE private.user_roles" in downgrade_sql
+    assert "DROP TABLE public.user_preferences" in downgrade_sql

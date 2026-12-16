@@ -116,6 +116,15 @@ export default function ExplorePage() {
   };
 
   const showSkeletons = isLoading || isPreviewingLoading;
+  const hasActiveFilters = Boolean(
+    query.trim() ||
+      city !== 'all' ||
+      locality !== 'all' ||
+      minBudget !== undefined ||
+      maxBudget !== undefined ||
+      category !== 'all' ||
+      furnishing !== 'all',
+  );
 
   return (
     <PublicLayout>
@@ -209,14 +218,20 @@ export default function ExplorePage() {
           ) : !data || data.items.length === 0 ? (
             <EmptyState
               icon={Building2}
-              title="No matching properties found"
+              title={
+                hasActiveFilters
+                  ? 'No matching properties found'
+                  : 'No properties listed yet'
+              }
               description={
                 ENV_CONFIG.developmentMockMode
                   ? 'No Phase 1 sample fixtures match your current city, budget, or furnishing criteria.'
-                  : 'No live properties match your current city, budget, or furnishing criteria.'
+                  : hasActiveFilters
+                    ? 'No live properties match your current city, budget, or furnishing criteria.'
+                    : 'FastAPI is connected, and there are currently no published properties in the database.'
               }
-              actionLabel="Clear all filters"
-              onAction={resetFilters}
+              actionLabel={hasActiveFilters ? 'Clear all filters' : 'Refresh listings'}
+              onAction={hasActiveFilters ? resetFilters : () => void refetch()}
             />
           ) : (
             <>

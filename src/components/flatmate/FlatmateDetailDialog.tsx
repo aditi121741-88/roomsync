@@ -33,21 +33,47 @@ export function FlatmateDetailDialog({
 }: FlatmateDetailDialogProps) {
   if (!candidate) return null;
 
+  const targetArea = [candidate.preferredLocality, candidate.preferredCity]
+    .filter(Boolean)
+    .join(', ');
+
+  const subtitleParts = [
+    candidate.occupation,
+    candidate.ageRange ? `Age ${candidate.ageRange}` : null,
+    targetArea ? `Looking in ${targetArea}` : null,
+  ].filter(Boolean);
+
+  const smokingLabel =
+    candidate.lifestyle.smokingAllowed === null
+      ? 'Not specified'
+      : candidate.lifestyle.smokingAllowed
+        ? 'Smoking OK'
+        : 'Non-smoking';
+  const petsLabel =
+    candidate.lifestyle.petsFriendly === null
+      ? 'Not specified'
+      : candidate.lifestyle.petsFriendly
+        ? 'Pet-friendly'
+        : 'No pets';
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <p className="text-xs font-medium text-teal-700">
-            Sample Profile Fixture · {candidate.sampleCompatibilityPercent}% placeholder score
+            {candidate.isDevelopmentFixture && candidate.sampleCompatibilityPercent !== null
+              ? `Sample Profile Fixture · ${candidate.sampleCompatibilityPercent}% placeholder score`
+              : 'Opted-in Adult Discovery Profile'}
           </p>
           <DialogTitle className="text-xl">{candidate.displayName}</DialogTitle>
-          <DialogDescription>
-            {candidate.occupation} · Age {candidate.ageRange} · Looking in{' '}
-            {candidate.preferredLocality}, {candidate.preferredCity}
-          </DialogDescription>
+          {subtitleParts.length > 0 ? (
+            <DialogDescription>{subtitleParts.join(' · ')}</DialogDescription>
+          ) : null}
         </DialogHeader>
 
-        <p className="text-sm leading-relaxed text-slate-700">{candidate.bio}</p>
+        {candidate.bio ? (
+          <p className="text-sm leading-relaxed text-slate-700">{candidate.bio}</p>
+        ) : null}
 
         <div className="grid grid-cols-2 gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
           <div>
@@ -71,25 +97,27 @@ export function FlatmateDetailDialog({
           <div>
             <p className="text-xs text-slate-500">Budget Ceiling</p>
             <p className="mt-0.5 font-medium text-slate-900 tabular-nums">
-              {formatCurrencyINR(candidate.monthlyBudgetMax)} / mo
+              {candidate.monthlyBudgetMax !== null
+                ? `${formatCurrencyINR(candidate.monthlyBudgetMax)} / mo`
+                : 'Flexible'}
             </p>
           </div>
           <div>
             <p className="text-xs text-slate-500">Smoking / Pets</p>
             <p className="mt-0.5 font-medium text-slate-900">
-              {candidate.lifestyle.smokingAllowed ? 'Smoking OK' : 'Non-smoking'} ·{' '}
-              {candidate.lifestyle.petsFriendly ? 'Pet-friendly' : 'No pets'}
+              {smokingLabel} · {petsLabel}
             </p>
           </div>
           <div>
             <p className="text-xs text-slate-500">Move-in Window</p>
-            <p className="mt-0.5 font-medium text-slate-900">{candidate.moveInWindow}</p>
+            <p className="mt-0.5 font-medium text-slate-900">
+              {candidate.moveInWindow ?? 'Flexible'}
+            </p>
           </div>
         </div>
 
         <p className="text-xs text-slate-500">
-          Real compatibility scoring via FastAPI + Scikit-learn and direct messaging unlock in
-          Phase 2.
+          Private contact details and exact addresses are withheld from public discovery.
         </p>
 
         <DialogFooter>

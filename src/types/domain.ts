@@ -56,30 +56,34 @@ export interface PropertyFilters {
 export type SleepSchedule = 'early_bird' | 'flexible' | 'night_owl';
 export type CleanlinessLevel = 'structured' | 'balanced' | 'relaxed';
 export type WorkMode = 'remote' | 'hybrid' | 'on_site' | 'student';
+export type GuestsFrequency = 'rarely' | 'occasionally' | 'weekends';
+export type FlatmateSortOption = 'newest' | 'budget_asc' | 'budget_desc';
 
 export interface LifestyleSummary {
-  sleepSchedule: SleepSchedule;
-  cleanliness: CleanlinessLevel;
-  workMode: WorkMode;
-  smokingAllowed: boolean;
-  petsFriendly: boolean;
-  guestsFrequency: 'rarely' | 'occasionally' | 'weekends';
+  sleepSchedule: SleepSchedule | null;
+  cleanliness: CleanlinessLevel | null;
+  workMode: WorkMode | null;
+  smokingAllowed: boolean | null;
+  petsFriendly: boolean | null;
+  guestsFrequency: GuestsFrequency | null;
 }
 
 export interface FlatmateCandidate {
   id: string;
   displayName: string;
   initials: string;
-  ageRange: string;
-  occupation: string;
-  preferredCity: string;
-  preferredLocality: string;
-  monthlyBudgetMax: number;
-  moveInWindow: string;
-  bio: string;
+  avatarUrl?: string | null;
+  ageRange: string | null;
+  occupation: string | null;
+  preferredCity: string | null;
+  preferredLocality: string | null;
+  preferredLocalities?: string[];
+  monthlyBudgetMax: number | null;
+  moveInWindow: string | null;
+  bio: string | null;
   lifestyle: LifestyleSummary;
-  sampleCompatibilityPercent: number;
-  isSampleCompatibility: true;
+  sampleCompatibilityPercent: number | null;
+  isSampleCompatibility: boolean;
   isDevelopmentFixture: boolean;
 }
 
@@ -89,6 +93,9 @@ export interface FlatmateFilters {
   workMode: WorkMode | 'all';
   sleepSchedule: SleepSchedule | 'all';
   maxBudget?: number;
+  sort?: FlatmateSortOption;
+  page?: number;
+  pageSize?: number;
 }
 
 export interface UserProfile {

@@ -7,6 +7,7 @@ import { ApiError } from '@/services/api/client';
 interface ApiErrorCardProps {
   error: unknown;
   fallbackPath: string;
+  fallbackTitle?: string;
   onRetry: () => void;
   secondaryAction?: ReactNode;
 }
@@ -14,15 +15,14 @@ interface ApiErrorCardProps {
 export function ApiErrorCard({
   error,
   fallbackPath,
+  fallbackTitle = 'Unable to load live listings from FastAPI',
   onRetry,
   secondaryAction,
 }: ApiErrorCardProps) {
   const diagnostics = getRuntimeDiagnostics();
   const isApiError = error instanceof ApiError;
 
-  const title = isApiError
-    ? error.diagnosticTitle
-    : 'Unable to load live listings from FastAPI';
+  const title = isApiError ? error.diagnosticTitle : fallbackTitle;
   const message =
     error instanceof Error
       ? error.message

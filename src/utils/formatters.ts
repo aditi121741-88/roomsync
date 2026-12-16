@@ -48,7 +48,8 @@ export function formatFurnishing(furnishing: FurnishingType | null): string | nu
   return labels[furnishing];
 }
 
-export function formatSleepSchedule(schedule: SleepSchedule): string {
+export function formatSleepSchedule(schedule: SleepSchedule | null): string {
+  if (!schedule) return 'Not specified';
   const labels: Record<SleepSchedule, string> = {
     early_bird: 'Early riser',
     flexible: 'Flexible schedule',
@@ -57,7 +58,8 @@ export function formatSleepSchedule(schedule: SleepSchedule): string {
   return labels[schedule];
 }
 
-export function formatCleanliness(level: CleanlinessLevel): string {
+export function formatCleanliness(level: CleanlinessLevel | null): string {
+  if (!level) return 'Not specified';
   const labels: Record<CleanlinessLevel, string> = {
     structured: 'Structured & tidy',
     balanced: 'Balanced upkeep',
@@ -66,7 +68,8 @@ export function formatCleanliness(level: CleanlinessLevel): string {
   return labels[level];
 }
 
-export function formatWorkMode(mode: WorkMode): string {
+export function formatWorkMode(mode: WorkMode | null): string {
+  if (!mode) return 'Not specified';
   const labels: Record<WorkMode, string> = {
     remote: 'Remote work',
     hybrid: 'Hybrid schedule',

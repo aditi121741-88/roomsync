@@ -10,7 +10,7 @@ if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.core.config import Settings  # noqa: E402
-from app.db.base import Base, Profile, Property, PropertyAmenity, PropertyImage  # noqa: E402, F401
+from app.db.base import Base, Profile, Property, PropertyAmenity, PropertyImage, UserPreference  # noqa: E402, F401
 from app.db.session import build_postgres_connect_args  # noqa: E402
 
 config = context.config

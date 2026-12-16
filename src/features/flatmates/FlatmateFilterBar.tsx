@@ -9,8 +9,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { ENV_CONFIG } from '@/constants/env';
 import { SUPPORTED_CITIES } from '@/constants/locations';
-import type { SleepSchedule, WorkMode } from '@/types/domain';
+import type { FlatmateSortOption, SleepSchedule, WorkMode } from '@/types/domain';
 
 interface FlatmateFilterBarProps {
   query: string;
@@ -23,6 +24,8 @@ interface FlatmateFilterBarProps {
   onSleepScheduleChange: (value: SleepSchedule | 'all') => void;
   maxBudgetInput: string;
   onMaxBudgetChange: (value: string) => void;
+  sort: FlatmateSortOption;
+  onSortChange: (value: FlatmateSortOption) => void;
   totalMatched: number;
   isLoading: boolean;
   onReset: () => void;
@@ -39,6 +42,8 @@ export function FlatmateFilterBar({
   onSleepScheduleChange,
   maxBudgetInput,
   onMaxBudgetChange,
+  sort,
+  onSortChange,
   totalMatched,
   isLoading,
   onReset,
@@ -48,7 +53,7 @@ export function FlatmateFilterBar({
       aria-label="Flatmate filtering controls"
       className="mt-6 rounded-xl border border-slate-200 bg-white p-5"
     >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-1.5">
           <Label htmlFor="flatmate-search">Search</Label>
           <div className="relative">
@@ -129,13 +134,34 @@ export function FlatmateFilterBar({
             placeholder="e.g. 25000"
           />
         </div>
+
+        <div className="space-y-1.5">
+          <Label>Sort Order</Label>
+          <Select
+            value={sort}
+            onValueChange={(val) => onSortChange(val as FlatmateSortOption)}
+          >
+            <SelectTrigger aria-label="Sort flatmates">
+              <SelectValue placeholder="Newest First" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="newest">Newest First</SelectItem>
+              <SelectItem value="budget_asc">Budget: Low to High</SelectItem>
+              <SelectItem value="budget_desc">Budget: High to Low</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-600">
         <p className="tabular-nums">
           {isLoading
-            ? 'Loading sample profiles...'
-            : `${totalMatched} sample flatmate profiles shown`}
+            ? ENV_CONFIG.developmentMockMode
+              ? 'Loading sample profiles...'
+              : 'Loading live flatmate profiles...'
+            : ENV_CONFIG.developmentMockMode
+              ? `${totalMatched} sample flatmate profiles shown`
+              : `${totalMatched} flatmate profiles matched`}
         </p>
         <Button type="button" variant="ghost" size="sm" onClick={onReset}>
           <RotateCcw className="h-3.5 w-3.5" />

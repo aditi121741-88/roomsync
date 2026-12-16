@@ -1,12 +1,34 @@
-import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiErrorCard } from '@/components/common/ApiErrorCard';
-import { detectRuntimeEnvironment, getRuntimeDiagnostics } from '@/constants/env';
+import {
+  detectRuntimeEnvironment,
+  getRuntimeDiagnostics,
+  normalizeApiBaseUrl,
+} from '@/constants/env';
+import { AuthProvider } from '@/features/auth/AuthContext';
+import ExplorePage from '@/pages/public/ExplorePage';
 import { ApiError, apiClient } from '@/services/api/client';
 
 describe('Runtime detection and API diagnostic classification', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('normalizes API base URLs without duplicating /api/v1', () => {
+    expect(normalizeApiBaseUrl('https://roomsync-api-x24n.onrender.com/api/v1')).toBe(
+      'https://roomsync-api-x24n.onrender.com/api/v1',
+    );
+    expect(normalizeApiBaseUrl('https://roomsync-api-x24n.onrender.com/api/v1/')).toBe(
+      'https://roomsync-api-x24n.onrender.com/api/v1',
+    );
+    expect(normalizeApiBaseUrl('https://roomsync-api-x24n.onrender.com/api/v1/api/v1')).toBe(
+      'https://roomsync-api-x24n.onrender.com/api/v1',
+    );
+    expect(normalizeApiBaseUrl('http://localhost:8000')).toBe('http://localhost:8000/api/v1');
+    expect(normalizeApiBaseUrl('')).toBe('/api/v1');
   });
 
   it('detects Google AI Studio preview, local Vite, and deployed hosting runtimes', () => {
@@ -134,5 +156,40 @@ describe('Runtime detection and API diagnostic classification', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('GET https://api.example.com/api/v1/properties')).toBeInTheDocument();
     expect(screen.getByText('Disabled (live mode)')).toBeInTheDocument();
+  });
+
+  it('renders proper empty state on ExplorePage when FastAPI returns 0 properties', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          items: [],
+          pagination: { page: 1, page_size: 6, total: 0, total_pages: 0 },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/explore']}>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <ExplorePage />
+          </AuthProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('No properties listed yet')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(/FastAPI is connected, and there are currently no published properties/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refresh listings' })).toBeInTheDocument();
   });
 });

@@ -24,11 +24,14 @@ export interface RuntimeDiagnostics {
   hasMissingHostedApiUrl: boolean;
 }
 
-function normalizeApiBaseUrl(base: string): string {
-  if (!base) {
+export function normalizeApiBaseUrl(base: string): string {
+  if (!base.trim()) {
     return API_BASE_PATH;
   }
-  const trimmed = base.replace(/\/+$/, '');
+  let trimmed = base.trim().replace(/\/+$/, '');
+  while (trimmed.endsWith(`${API_BASE_PATH}${API_BASE_PATH}`)) {
+    trimmed = trimmed.slice(0, -API_BASE_PATH.length);
+  }
   return trimmed.endsWith(API_BASE_PATH) ? trimmed : `${trimmed}${API_BASE_PATH}`;
 }
 

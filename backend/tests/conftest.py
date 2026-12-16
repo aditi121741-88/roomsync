@@ -16,7 +16,7 @@ from app.api.dependencies import get_jwt_verifier
 from app.api.routes.health import get_optional_db_session
 from app.core.config import Settings, get_settings
 from app.core.security import SupabaseJWTVerifier
-from app.db.base import Base, Profile, Property, PropertyAmenity, PropertyImage
+from app.db.base import Base, Profile, Property, PropertyAmenity, PropertyImage, UserPreference
 from app.db.session import get_db_session
 from app.main import create_app
 
@@ -221,3 +221,46 @@ def seed_property(
 
     session.commit()
     return prop
+
+
+def seed_user_preference(
+    session: Session,
+    *,
+    user_id: UUID,
+    min_budget: int | None = 12000,
+    max_budget: int | None = 24000,
+    cleanliness_level: int | None = 4,
+    sleep_schedule: str | None = "early_bird",
+    work_schedule: str | None = "hybrid",
+    smoking_preference: str | None = "no_smoking",
+    drinking_preference: str | None = "occasionally",
+    pet_preference: str | None = "pet_friendly",
+    guest_preference: str | None = "occasionally",
+    is_flatmate_discoverable: bool = True,
+    is_adult: bool = True,
+    age_range: str | None = "22-25",
+    updated_offset_seconds: int = 0,
+) -> UserPreference:
+    now = datetime.now(UTC) + timedelta(seconds=updated_offset_seconds)
+    pref = UserPreference(
+        user_id=user_id,
+        min_budget=min_budget,
+        max_budget=max_budget,
+        cleanliness_level=cleanliness_level,
+        sleep_schedule=sleep_schedule,
+        work_schedule=work_schedule,
+        smoking_preference=smoking_preference,
+        drinking_preference=drinking_preference,
+        pet_preference=pet_preference,
+        guest_preference=guest_preference,
+        non_negotiables=["quiet_after_11pm"],
+        additional_preferences={"private_notes": "never expose publicly"},
+        is_flatmate_discoverable=is_flatmate_discoverable,
+        is_adult=is_adult,
+        age_range=age_range,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(pref)
+    session.commit()
+    return pref

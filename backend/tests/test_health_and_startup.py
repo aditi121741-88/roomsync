@@ -20,6 +20,13 @@ def test_app_startup_and_openapi_schema() -> None:
         assert "/api/v1/users/me" in schema["paths"]
         assert "/api/v1/properties" in schema["paths"]
         assert "/api/v1/properties/{property_id}" in schema["paths"]
+        assert "/api/v1/flatmates" in schema["paths"]
+        assert "/api/v1/flatmates/{flatmate_id}" in schema["paths"]
+        assert "/api/v1/flatmates/me/preferences" in schema["paths"]
+
+        docs_res = client.get("/api/v1/docs")
+        assert docs_res.status_code == 200
+        assert "SwaggerUIBundle" in docs_res.text
 
 
 def test_health_endpoint_with_connected_database(client: TestClient) -> None:
@@ -84,6 +91,13 @@ def test_properties_endpoint_handles_database_failure_without_leaking_details(
         assert body["error"]["code"] == "DATABASE_ERROR"
         assert "postgres://" not in body["error"]["message"]
         assert "secret" not in str(body)
+
+        flatmates_res = test_client.get("/api/v1/flatmates")
+        assert flatmates_res.status_code == 503
+        flatmates_body = flatmates_res.json()
+        assert flatmates_body["error"]["code"] == "DATABASE_ERROR"
+        assert "postgres://" not in flatmates_body["error"]["message"]
+        assert "secret" not in str(flatmates_body)
 
 
 def test_cors_allows_exact_origins_and_blocks_wildcards() -> None:

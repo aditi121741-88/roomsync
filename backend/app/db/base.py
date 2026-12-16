@@ -73,6 +73,110 @@ class Profile(Base):
     properties: Mapped[list["Property"]] = relationship(
         "Property", back_populates="owner", cascade="all, delete-orphan"
     )
+    preferences: Mapped["UserPreference | None"] = relationship(
+        "UserPreference",
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+
+
+class UserPreference(Base):
+    __tablename__ = "user_preferences"
+    __table_args__ = (
+        CheckConstraint("min_budget IS NULL OR min_budget >= 0", name="ck_user_preferences_min_budget"),
+        CheckConstraint("max_budget IS NULL OR max_budget >= 0", name="ck_user_preferences_max_budget"),
+        CheckConstraint(
+            "min_budget IS NULL OR max_budget IS NULL OR min_budget <= max_budget",
+            name="ck_user_preferences_budget_order",
+        ),
+        CheckConstraint(
+            "cleanliness_level IS NULL OR (cleanliness_level >= 1 AND cleanliness_level <= 5)",
+            name="ck_user_preferences_cleanliness_level",
+        ),
+        CheckConstraint(
+            "sleep_schedule IS NULL OR sleep_schedule IN ('early_bird', 'flexible', 'night_owl')",
+            name="ck_user_preferences_sleep_schedule",
+        ),
+        CheckConstraint(
+            "work_schedule IS NULL OR work_schedule IN ('remote', 'hybrid', 'on_site', 'student')",
+            name="ck_user_preferences_work_schedule",
+        ),
+        CheckConstraint(
+            "smoking_preference IS NULL OR smoking_preference IN ('no_smoking', 'outside_only', 'smoking_ok')",
+            name="ck_user_preferences_smoking_preference",
+        ),
+        CheckConstraint(
+            "drinking_preference IS NULL OR drinking_preference IN ('no_drinking', 'occasionally', 'socially')",
+            name="ck_user_preferences_drinking_preference",
+        ),
+        CheckConstraint(
+            "pet_preference IS NULL OR pet_preference IN ('no_pets', 'pet_friendly', 'has_pets')",
+            name="ck_user_preferences_pet_preference",
+        ),
+        CheckConstraint(
+            "guest_preference IS NULL OR guest_preference IN ('rarely', 'occasionally', 'weekends')",
+            name="ck_user_preferences_guest_preference",
+        ),
+        CheckConstraint(
+            "age_range IS NULL OR age_range IN ('18-21', '22-25', '26-30', '31-35', '36+')",
+            name="ck_user_preferences_age_range",
+        ),
+        CheckConstraint(
+            "NOT is_flatmate_discoverable OR is_adult",
+            name="ck_user_preferences_discoverable_requires_adult",
+        ),
+        Index(
+            "ix_user_preferences_discovery",
+            "is_flatmate_discoverable",
+            "is_adult",
+            "work_schedule",
+            "sleep_schedule",
+            "max_budget",
+        ),
+        Index("ix_user_preferences_updated_at", "updated_at"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("profiles.id", name="user_preferences_user_id_fkey", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    min_budget: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_budget: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    accommodation_type: Mapped[str | None] = mapped_column(Text, nullable=True)
+    furnishing_preference: Mapped[str | None] = mapped_column(Text, nullable=True)
+    move_in_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    cleanliness_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sleep_schedule: Mapped[str | None] = mapped_column(Text, nullable=True)
+    work_schedule: Mapped[str | None] = mapped_column(Text, nullable=True)
+    smoking_preference: Mapped[str | None] = mapped_column(Text, nullable=True)
+    drinking_preference: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pet_preference: Mapped[str | None] = mapped_column(Text, nullable=True)
+    guest_preference: Mapped[str | None] = mapped_column(Text, nullable=True)
+    food_preference: Mapped[str | None] = mapped_column(Text, nullable=True)
+    social_habits: Mapped[str | None] = mapped_column(Text, nullable=True)
+    non_negotiables: Mapped[Any] = mapped_column(
+        JsonDictType, nullable=False, default=list
+    )
+    additional_preferences: Mapped[dict[str, Any]] = mapped_column(
+        JsonDictType, nullable=False, default=dict
+    )
+    is_flatmate_discoverable: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    is_adult: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    age_range: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("CURRENT_TIMESTAMP")
+    )
+
+    user: Mapped[Profile] = relationship("Profile", back_populates="preferences")
 
 
 class Property(Base):

@@ -2,10 +2,54 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
 
-export default defineConfig(() => {
+const HOSTED_RENDER_API_BASE_URL = 'https://roomsync-api-x24n.onrender.com/api/v1';
+
+function isUnroutableOrLocalApiUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return false;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === '0.0.0.0' ||
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host === '[::1]'
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isZeroBindHostUrl(rawUrl: string): boolean {
+  return /^https?:\/\/0\.0\.0\.0(:\d+)?(\/|$)/i.test(rawUrl.trim());
+}
+
+export default defineConfig(({mode}) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  const rawConfigured = (env.VITE_API_BASE_URL ?? '').trim();
+  const isAiStudioRuntime = Boolean(
+    process.env.CONTROL_PLANE_PORT ||
+      process.env.K_SERVICE ||
+      /ais-(dev|pre)-.*\.run\.app/i.test(process.env.APP_URL ?? ''),
+  );
+
+  const shouldUseHostedRenderUrl =
+    isZeroBindHostUrl(rawConfigured) ||
+    (mode === 'production' && (!rawConfigured || isUnroutableOrLocalApiUrl(rawConfigured))) ||
+    (isAiStudioRuntime && (!rawConfigured || isUnroutableOrLocalApiUrl(rawConfigured)));
+
   return {
+    define: shouldUseHostedRenderUrl
+      ? {
+          'import.meta.env.VITE_API_BASE_URL': JSON.stringify(HOSTED_RENDER_API_BASE_URL),
+        }
+      : undefined,
     plugins: [
       react(),
       tailwindcss(),
