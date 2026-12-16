@@ -191,3 +191,22 @@ def test_supabase_pooler_and_ssl_connect_args() -> None:
     assert direct_args == {"connect_timeout": 5}
 
 
+def test_supabase_jwks_url_derivation_and_placeholder_cleanup() -> None:
+    s1 = Settings(
+        supabase_url='"https://wgnurrgqrxydiwtgzusq.supabase.co/"',
+        supabase_jwks_url="<optional>",
+        supabase_jwt_secret="<legacy>",
+    )
+    assert s1.effective_supabase_issuer == "https://wgnurrgqrxydiwtgzusq.supabase.co/auth/v1"
+    assert s1.effective_jwks_url == "https://wgnurrgqrxydiwtgzusq.supabase.co/auth/v1/.well-known/jwks.json"
+    assert s1.is_auth_configured is True
+
+    s2 = Settings(
+        supabase_url="",
+        supabase_jwt_issuer="https://wgnurrgqrxydiwtgzusq.supabase.co/auth/v1/",
+        supabase_jwks_url="",
+    )
+    assert s2.effective_jwks_url == "https://wgnurrgqrxydiwtgzusq.supabase.co/auth/v1/.well-known/jwks.json"
+    assert s2.is_auth_configured is True
+
+

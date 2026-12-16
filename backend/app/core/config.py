@@ -86,33 +86,43 @@ class Settings(BaseSettings):
                 origins.append(origin)
         return origins or ["http://localhost:3000"]
 
+    @staticmethod
+    def _clean_setting_value(raw: str) -> str:
+        cleaned = raw.strip().strip('"').strip("'").strip()
+        if not cleaned or cleaned.startswith("<"):
+            return ""
+        return cleaned
+
     @property
     def effective_supabase_issuer(self) -> str:
-        if self.supabase_jwt_issuer.strip():
-            return self.supabase_jwt_issuer.strip().rstrip("/")
-        base = self.supabase_url.strip().rstrip("/")
+        issuer = self._clean_setting_value(self.supabase_jwt_issuer).rstrip("/")
+        if issuer:
+            return issuer
+        base = self._clean_setting_value(self.supabase_url).rstrip("/")
         return f"{base}/auth/v1" if base else ""
 
     @property
     def effective_jwks_url(self) -> str:
-        if self.supabase_jwks_url.strip():
-            return self.supabase_jwks_url.strip()
-        base = self.supabase_url.strip().rstrip("/")
-        return f"{base}/auth/v1/.well-known/jwks.json" if base else ""
+        explicit = self._clean_setting_value(self.supabase_jwks_url)
+        if explicit:
+            return explicit
+        base = self._clean_setting_value(self.supabase_url).rstrip("/")
+        if base:
+            return f"{base}/auth/v1/.well-known/jwks.json"
+        issuer = self.effective_supabase_issuer
+        return f"{issuer}/.well-known/jwks.json" if issuer else ""
 
     @property
     def is_auth_configured(self) -> bool:
-        return bool(self.effective_supabase_issuer)
+        return bool(self.effective_supabase_issuer and self.effective_jwks_url)
 
     @property
     def is_supabase_secret_configured(self) -> bool:
-        raw = self.supabase_secret_key.strip()
-        return bool(raw and not raw.startswith("<"))
+        return bool(self._clean_setting_value(self.supabase_secret_key))
 
     @property
     def is_database_configured(self) -> bool:
-        raw = self.database_url.strip()
-        return bool(raw and not raw.startswith("<"))
+        return bool(self._clean_setting_value(self.database_url))
 
     @property
     def normalized_database_url(self) -> str:
@@ -129,6 +139,8 @@ class Settings(BaseSettings):
             warnings.append("DATABASE_URL is not configured; /api/v1/health will report 503 degraded.")
         if not self.is_auth_configured:
             warnings.append("SUPABASE_URL / SUPABASE_JWT_ISSUER is not configured; protected routes will return 503.")
+        elif not self.effective_jwks_url.startswith(("http://", "https://")):
+            warnings.append("SUPABASE_JWKS_URL / SUPABASE_URL must resolve to a valid HTTP(S) URL.")
         if self.is_production:
             if "*" in self.cors_origins:
                 warnings.append("CORS_ORIGINS contains wildcard '*' which is rejected when allow_credentials=True.")
