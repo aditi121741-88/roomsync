@@ -158,3 +158,42 @@ def test_properties_invalid_filters_return_422(client: TestClient) -> None:
         res = client.get(url)
         assert res.status_code == 422, f"Expected 422 for {url}, got {res.status_code}"
         assert res.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_properties_search_newest_and_private_owner_masking(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    private_owner = seed_profile(db_session, full_name="Secret Name")
+    private_owner.profile_visibility = "private"
+    db_session.commit()
+
+    older = seed_property(
+        db_session,
+        owner_id=private_owner.id,
+        title="Older Koramangala Loft",
+        locality="Koramangala",
+        amenities=["Power backup", "Gym"],
+        created_offset_seconds=0,
+    )
+    newer = seed_property(
+        db_session,
+        owner_id=private_owner.id,
+        title="Newer HSR Studio",
+        locality="HSR Layout",
+        amenities=["Rooftop terrace"],
+        created_offset_seconds=120,
+    )
+
+    res_newest = client.get("/api/v1/properties?sort=newest&page=1&page_size=2")
+    assert res_newest.status_code == 200
+    body_newest = res_newest.json()
+    assert [item["id"] for item in body_newest["items"]] == [str(newer.id), str(older.id)]
+    assert body_newest["items"][0]["owner_display_name"] == "Verified Host"
+
+    res_search = client.get("/api/v1/properties?q=Rooftop")
+    assert res_search.status_code == 200
+    search_body = res_search.json()
+    assert search_body["pagination"]["total"] == 1
+    assert search_body["items"][0]["id"] == str(newer.id)
+

@@ -36,6 +36,17 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 - `GET /api/v1/properties` — Paginated public property search (`page`, `page_size`, `city`, `locality`, `property_type`, `min_budget`, `max_budget`, `furnishing`, `sort`, `q`)
 - `GET /api/v1/properties/{property_id}` — Public property detail with images and amenities
 
+## Database Migrations (Alembic)
+
+```bash
+cd backend
+# Inspect SQL offline without executing
+alembic upgrade head --sql
+
+# Apply migrations to DATABASE_URL
+alembic upgrade head
+```
+
 ## Running Tests
 
 ```bash
@@ -43,12 +54,12 @@ cd backend
 pytest -v
 ```
 
-## Production Deployment (Render)
+## Production Deployment (Render Free Plan)
 
 See `../docs/RENDER_DEPLOYMENT.md` and `../render.yaml` for the full Render service setup.
 
 - **Root Directory**: `backend`
 - **Build Command**: `pip install --upgrade pip && pip install -r requirements.txt`
-- **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers`
+- **Start Command**: `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers`
 - **Health Check Path**: `/api/v1/health`
 

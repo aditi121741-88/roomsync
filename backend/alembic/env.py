@@ -1,10 +1,17 @@
 from logging.config import fileConfig
+from pathlib import Path
+import sys
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import create_engine, pool
 
-from app.core.config import get_settings
-from app.db.base import Base
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
+
+from app.core.config import Settings  # noqa: E402
+from app.db.base import Base, Profile, Property, PropertyAmenity, PropertyImage  # noqa: E402, F401
+from app.db.session import build_postgres_connect_args  # noqa: E402
 
 config = context.config
 
@@ -15,9 +22,13 @@ target_metadata = Base.metadata
 
 
 def _resolve_url() -> str:
-    settings = get_settings()
+    configured_url = config.get_main_option("sqlalchemy.url")
+    if configured_url and configured_url.strip():
+        return configured_url.strip()
+
+    settings = Settings()
     if not settings.is_database_configured:
-        raise RuntimeError("DATABASE_URL must be configured in backend/.env before running Alembic.")
+        raise RuntimeError("DATABASE_URL must be configured in backend/.env or environment before running Alembic.")
     return settings.normalized_database_url
 
 
@@ -28,6 +39,9 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        compare_type=True,
+        compare_server_default=True,
+        include_schemas=False,
     )
 
     with context.begin_transaction():
@@ -35,16 +49,26 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    section = config.get_section(config.config_ini_section, {})
-    section["sqlalchemy.url"] = _resolve_url()
-    connectable = engine_from_config(
-        section,
-        prefix="sqlalchemy.",
+    url = _resolve_url()
+    connect_args = (
+        {"check_same_thread": False}
+        if url.startswith("sqlite")
+        else build_postgres_connect_args(url)
+    )
+    connectable = create_engine(
+        url,
         poolclass=pool.NullPool,
+        connect_args=connect_args,
     )
 
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            compare_type=True,
+            compare_server_default=True,
+            include_schemas=False,
+        )
 
         with context.begin_transaction():
             context.run_migrations()

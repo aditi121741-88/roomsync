@@ -10,16 +10,49 @@ Connect the GitHub repository `aditi121741-88/roomsync` (branch `main`) in Rende
 
 | Setting | Value |
 |---|---|
+| **Plan** | Free (or Starter+) |
 | **Environment / Runtime** | Python 3 (`PYTHON_VERSION=3.11.11` or newer 3.11+) |
 | **Root Directory** | `backend` |
 | **Build Command** | `pip install --upgrade pip && pip install -r requirements.txt` |
-| **Start Command** | `uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers` |
+| **Start Command (Free Plan)** | `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers` |
 | **Health Check Path** | `/api/v1/health` |
 | **FastAPI Entry Point** | `app.main:app` (`backend/app/main.py`) |
 
 Notes:
+- Render's **Free Plan does not provide an interactive Dashboard Shell**. Running `alembic upgrade head && ...` in the Start Command ensures pending schema migrations are applied transactionally on deploy before Uvicorn serves requests (once applied, subsequent restarts are a fast no-op via `alembic_version`).
 - Render automatically sets `$PORT` at runtime; binding `--host 0.0.0.0 --port $PORT` exposes the ASGI server on Render's router. (`python -m app.main` also reads `$PORT` and binds `0.0.0.0`.)
 - `--proxy-headers` ensures FastAPI handles Render's TLS reverse-proxy headers cleanly.
+
+---
+
+## 1A. Applying Alembic Migrations Safely
+
+Initial migration: `backend/alembic/versions/20261216_0001_initial_schema.py` creates `public.profiles`, `public.properties`, `public.property_images`, `public.property_amenities`, `private.user_roles`, constraints, discovery indexes, `updated_at` triggers, Supabase Auth user-bootstrap trigger (`on_auth_user_created`), and RLS policies.
+
+### Option 1 — Apply from a Trusted Local Terminal (Recommended Before/During Deploy)
+1. Set `DATABASE_URL` privately in `backend/.env` (prefer Supabase **Session Pooler `:5432`** or Direct Connection for DDL; Transaction Pooler `:6543` is also supported via `build_postgres_connect_args`).
+2. Preview the exact SQL offline without modifying the database:
+   ```bash
+   cd backend
+   alembic upgrade head --sql
+   ```
+3. Check current revision and apply cleanly:
+   ```bash
+   alembic current
+   alembic upgrade head
+   alembic current
+   ```
+
+### Option 2 — Automatic Migration on Render Free Plan
+1. In Render Dashboard -> your `roomsync-api` service -> **Settings** -> **Build & Deploy**:
+   - **Root Directory**: `backend`
+   - **Build Command**: `pip install --upgrade pip && pip install -r requirements.txt`
+   - **Start Command**: `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers`
+   - **Health Check Path**: `/api/v1/health`
+2. Ensure `DATABASE_URL` is set in Render **Environment** variables, then click **Manual Deploy > Deploy latest commit**.
+3. Watch Render **Logs** for `Running upgrade  -> 20261216_0001` followed by `Uvicorn running on http://0.0.0.0:...`.
+
+*(If you ever applied tables manually outside Alembic and need to adopt the baseline without re-running DDL, verify tables match and run `alembic stamp 20261216_0001` — do NOT stamp an empty database.)*
 
 ---
 
